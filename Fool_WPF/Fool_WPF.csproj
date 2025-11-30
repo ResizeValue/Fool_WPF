@@ -1,0 +1,59 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>netcoreapp3.1</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Back.png" />
+    <None Remove="card_InHand.wav" />
+    <None Remove="Exit_icon.png" />
+    <None Remove="gamepad_Icon.png" />
+    <None Remove="Hand_Texture.jpg" />
+    <None Remove="Hand_Texture2.jpg" />
+    <None Remove="kubok.png" />
+    <None Remove="load.png" />
+    <None Remove="Main_Menu.jpg" />
+    <None Remove="Main_Menu2.jpg" />
+    <None Remove="menu_click.wav" />
+    <None Remove="menu_enter.mp3" />
+    <None Remove="menu_select.wav" />
+    <None Remove="MM_music.mp3" />
+    <None Remove="mm_music.wav" />
+    <None Remove="Resources\Panel_Texture.jpg" />
+    <None Remove="Retry.png" />
+    <None Remove="save.png" />
+    <None Remove="settings.png" />
+    <None Remove="Table_Image.jpg" />
+    <None Remove="Table_Texture.jpg" />
+    <None Remove="Test_Texture.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="card_InHand.wav" />
+    <Resource Include="Hand_Texture.jpg" />
+    <Resource Include="Hand_Texture2.jpg" />
+    <Resource Include="menu_click.wav" />
+    <Resource Include="menu_select.wav" />
+    <Content Include="MM_music.mp3" />
+    <Resource Include="mm_music.wav" />
+    <Resource Include="Resources\load.png" />
+    <Resource Include="Resources\kubok.png" />
+    <Resource Include="Resources\Back.png" />
+    <Resource Include="Resources\Exit_icon.png" />
+    <Resource Include="Resources\gamepad_Icon.png" />
+    <Resource Include="Resources\Main_Menu.jpg" />
+    <Resource Include="Resources\Main_Menu2.jpg" />
+    <Resource Include="Resources\Panel_Texture.jpg" />
+    <Resource Include="Resources\settings.png" />
+    <Resource Include="Resources\Table_Image.jpg" />
+    <Resource Include="Resources\save.png" />
+    <Resource Include="Retry.png" />
+    <Resource Include="Table_Image.jpg" />
+    <Resource Include="Table_Texture.jpg" />
+    <Resource Include="Test_Texture.png" />
+  </ItemGroup>
+
+</Project>

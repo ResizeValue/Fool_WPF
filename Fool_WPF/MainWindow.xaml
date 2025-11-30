@@ -1,0 +1,10 @@
+﻿<Window x:Class="Fool_WPF.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:Fool_WPF"
+        mc:Ignorable="d"
+        Title="MainWindow" Name="Window_Main" Height="900" Width="1200" MinHeight="800" MinWidth="1400" WindowStartupLocation="CenterOwner">
+
+</Window>
