@@ -82,6 +82,21 @@ namespace Fool_WPF
             this.Content = new Game_Window((Game_Setup)setup);
         }
 
+        private void Multiplayer_Click(object sender, RoutedEventArgs e)
+        {
+            Lobby_Window lw = new Lobby_Window();
+            lw.BackBtn_Pressed += Sw_BackBtn_Pressed;
+            lw.Ready += Match_Ready;
+            fl.Children.Add(lw);
+        }
+
+        private void Match_Ready(Game_Setup setup, Net.Game_Host host, Net.Game_Client client)
+        {
+            mp.Stop();
+            fl.Children.Clear();
+            this.Content = new Game_Window(setup, host, client);
+        }
+
         private void Button_Click(object sender, RoutedEventArgs e)
         {
             Recors_Window rw = new Recors_Window();

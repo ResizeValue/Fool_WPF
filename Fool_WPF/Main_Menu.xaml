@@ -86,21 +86,26 @@
                 <Rectangle Height="1" Fill="#26FF8C00"/>
 
                 <Button Name="Play" Style="{StaticResource MenuEntry}" Tag="01" Click="Play_Click">
-                    <TextBlock Text="PLAY" Style="{StaticResource MenuLabel}"/>
+                    <TextBlock Text="SINGLE PLAYER" Style="{StaticResource MenuLabel}"/>
                 </Button>
                 <Rectangle Height="1" Fill="#26FF8C00"/>
 
-                <Button Name="Load" Style="{StaticResource MenuEntry}" Tag="02" Click="Load_Click">
+                <Button Name="Multiplayer" Style="{StaticResource MenuEntry}" Tag="02" Click="Multiplayer_Click">
+                    <TextBlock Text="MULTIPLAYER" Style="{StaticResource MenuLabel}"/>
+                </Button>
+                <Rectangle Height="1" Fill="#26FF8C00"/>
+
+                <Button Name="Load" Style="{StaticResource MenuEntry}" Tag="03" Click="Load_Click">
                     <TextBlock Text="LOAD" Style="{StaticResource MenuLabel}"/>
                 </Button>
                 <Rectangle Height="1" Fill="#26FF8C00"/>
 
-                <Button Name="Settings" Style="{StaticResource MenuEntry}" Tag="03" Click="Settings_Click">
+                <Button Name="Settings" Style="{StaticResource MenuEntry}" Tag="04" Click="Settings_Click">
                     <TextBlock Text="SETTINGS" Style="{StaticResource MenuLabel}"/>
                 </Button>
                 <Rectangle Height="1" Fill="#26FF8C00"/>
 
-                <Button Name="Exit" Style="{StaticResource MenuEntry}" Tag="04" Click="Exit_Click">
+                <Button Name="Exit" Style="{StaticResource MenuEntry}" Tag="05" Click="Exit_Click">
                     <TextBlock Text="EXIT" Style="{StaticResource MenuLabel}"/>
                 </Button>
                 <Rectangle Height="1" Fill="#26FF8C00"/>

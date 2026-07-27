@@ -11,7 +11,16 @@ namespace Fool_WPF
     {
         public string Name;
         public int Seat;
+
+        /// <summary>This machine's own player — the one whose hand is face up.</summary>
         public bool IsHuman;
+
+        /// <summary>Driven by Fool_Ai. A seat is either local, remote or a bot.</summary>
+        public bool IsBot = true;
+
+        /// <summary>A human on another machine; the host waits for their input.</summary>
+        public bool IsRemote;
+
         public List<Card> Hand = new List<Card>();
 
         /// <summary>Canvas this player's cards are laid out on.</summary>

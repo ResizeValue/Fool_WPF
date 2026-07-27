@@ -47,17 +47,53 @@ namespace Fool_WPF
         int score, turnNo = 1;
         bool humanTook;           // defender chose to pick the table up
 
+        // networking; both null in single player
+        Net.Game_Host netHost;
+        Net.Game_Client netClient;
+        int localSeat;            // which seat this machine plays; always 0 when hosting
+        int netDeckLeft, netDiscard;
+
+        bool Hosting => netHost != null;
+        bool Joining => netClient != null;
+
         public Game_Window() : this(new Game_Setup()) { }
 
-        internal Game_Window(Game_Setup config)
+        internal Game_Window(Game_Setup config) : this(config, null, null) { }
+
+        internal Game_Window(Game_Setup config, Net.Game_Host host, Net.Game_Client client)
         {
             InitializeComponent();
             setup = config ?? new Game_Setup();
             ai = new Fool_Ai(setup.Level, rng);
-            Loaded += (s, e) => Start_New();
+            netHost = host;
+            netClient = client;
             SizeChanged += Scale_Chrome;
             MusicP_Init();
+
+            if (Hosting)
+            {
+                netHost.Input_Received += Net_Input;
+                Loaded += (s, e) => Start_New();
+            }
+            else if (Joining)
+            {
+                localSeat = Math.Max(0, netClient.Seat);
+                netClient.State_Received += s => Dispatcher.Invoke(() => Net_State(s));
+                netClient.Disconnected += why => Dispatcher.Invoke(() => Net_Dropped(why));
+                Loaded += (s, e) =>
+                {
+                    modeTag.Text = "MULTIPLAYER  ·  SEAT " + (localSeat + 1);
+                    Prompt("WAITING FOR THE HOST");
+                };
+            }
+            else
+            {
+                Loaded += (s, e) => Start_New();
+            }
         }
+
+        bool Is_Local(int seat) => seat == localSeat;
+        bool Is_Bot(int seat) => seat >= 0 && seat < players.Count && players[seat].IsBot;
 
         public Game_Window(string fileName)
         {
@@ -105,10 +141,31 @@ namespace Fool_WPF
         void Build_Players()
         {
             players.Clear();
-            players.Add(new Player(0, true, "YOU"));
-            string[] names = { "BOT-A", "BOT-B", "BOT-C" };
+
+            if (Hosting)
+            {
+                // Seats a peer connected to are remote humans; the rest are bots.
+                List<string> roster = netHost.Roster();
+                HashSet<int> remote = new HashSet<int>(netHost.Remote_Seats());
+                for (int i = 0; i < setup.PlayerCount; i++)
+                {
+                    // Keep the real name even on our own seat: it travels in snapshots, and
+                    // "YOU" is substituted per recipient. Naming seat 0 "YOU" here made every
+                    // client label the host "YOU".
+                    string name = i < roster.Count ? roster[i] : "BOT";
+                    Player p = new Player(i, i == 0, name);
+                    p.IsRemote = remote.Contains(i);
+                    p.IsBot = i != 0 && !p.IsRemote;
+                    if (p.IsBot) p.Name = "BOT-" + (char)('A' + i - 1);
+                    players.Add(p);
+                }
+                return;
+            }
+
+            players.Add(new Player(0, true, "YOU") { IsBot = false });
+            string[] botNames = { "BOT-A", "BOT-B", "BOT-C" };
             for (int i = 1; i < setup.PlayerCount; i++)
-                players.Add(new Player(i, false, names[i - 1]));
+                players.Add(new Player(i, false, botNames[i - 1]));
         }
 
         void Build_Deck()
@@ -156,11 +213,13 @@ namespace Fool_WPF
             }
         }
 
-        /// <summary>Assign each opponent a canvas and nameplate based on how many are playing.</summary>
+        /// <summary>
+        /// Assign each seat a canvas and nameplate. The local player always gets the hand at the
+        /// bottom and the others fan out clockwise from there, so a client sitting in seat 2
+        /// still sees itself at the bottom of its own screen.
+        /// </summary>
         void Seat_Layout()
         {
-            players[0].Field = HandField;
-
             Canvas[] fields;
             Border[] tags;
             switch (players.Count)
@@ -172,11 +231,14 @@ namespace Fool_WPF
 
             TagL.Visibility = TagT.Visibility = TagR.Visibility = Visibility.Collapsed;
 
-            for (int i = 1; i < players.Count; i++)
+            players[localSeat].Field = HandField;
+
+            for (int step = 1; step < players.Count; step++)
             {
-                players[i].Field = fields[i - 1];
-                tags[i - 1].Visibility = Visibility.Visible;
-                Name_Of(tags[i - 1]).Text = players[i].Name;
+                int seat = (localSeat + step) % players.Count;
+                players[seat].Field = fields[step - 1];
+                tags[step - 1].Visibility = Visibility.Visible;
+                Name_Of(tags[step - 1]).Text = players[seat].Name;
             }
         }
 
@@ -355,16 +417,20 @@ namespace Fool_WPF
 
         void Update_Counts()
         {
-            dcount_tb.Text = (deck.Count).ToString();
-            hcount_tb.Text = players.Count > 0 ? players[0].Hand.Count.ToString() : "0";
+            int deckLeft = Joining ? netDeckLeft : deck.Count;
+            int discarded = Joining ? netDiscard : discard.Count;
+
+            dcount_tb.Text = deckLeft.ToString();
+            hcount_tb.Text = players.Count > localSeat ? players[localSeat].Hand.Count.ToString() : "0";
             score_tb.Text = score.ToString();
 
-            deckImg.Visibility = deck.Count > 1 ? Visibility.Visible : Visibility.Hidden;
+            deckImg.Visibility = deckLeft > 1 ? Visibility.Visible : Visibility.Hidden;
             TrumpImg.Visibility = trumpTaken ? Visibility.Hidden : Visibility.Visible;
-            hang_Img.Visibility = discard.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+            hang_Img.Visibility = discarded > 0 ? Visibility.Visible : Visibility.Hidden;
 
-            for (int i = 1; i < players.Count; i++)
+            for (int i = 0; i < players.Count; i++)
             {
+                if (i == localSeat) continue;
                 Border tag = Tag_For(players[i]);
                 if (tag == null) continue;
                 Count_Of(tag).Text = players[i].Finished ? "OUT" : players[i].Hand.Count.ToString();
@@ -549,9 +615,11 @@ namespace Fool_WPF
             phase = Phase.Attack;
             humanTook = false;
             Update_Counts();
+            Push();
 
-            if (attackerSeat == 0) Prompt("PLAY A CARD");
-            else After(Think(), Ai_Attack);
+            if (Is_Local(attackerSeat)) Prompt("PLAY A CARD");
+            else if (Is_Bot(attackerSeat)) After(Think(), Ai_Attack);
+            else Prompt("WAITING FOR " + players[attackerSeat].Name);
         }
 
         double Think() => 0.5 + rng.NextDouble() * (setup.Level == Difficulty.Easy ? 0.9 : 0.6);
@@ -635,15 +703,11 @@ namespace Fool_WPF
 
             phase = Phase.Defend;
             Update_Counts();
+            Push();
 
-            if (defenderSeat == 0)
-            {
-                Prompt("BEAT IT  ·  OR TAKE");
-            }
-            else
-            {
-                After(Think(), Ai_Defend);
-            }
+            if (Is_Local(defenderSeat)) Prompt("BEAT IT  ·  OR TAKE");
+            else if (Is_Bot(defenderSeat)) After(Think(), Ai_Defend);
+            else Prompt("WAITING FOR " + players[defenderSeat].Name);
         }
 
         void Ai_Defend()
@@ -704,16 +768,13 @@ namespace Fool_WPF
             int next = Next_Thrower();
             if (next < 0) { Attack_Over(); return; }
 
-            if (next == 0)
-            {
-                attackerSeat = 0;
-                Prompt("THROW IN  ·  OR DONE");
-            }
-            else
-            {
-                attackerSeat = next;
-                After(Think(), Ai_Attack);
-            }
+            attackerSeat = next;
+            Update_Counts();
+            Push();
+
+            if (Is_Local(next)) Prompt("THROW IN  ·  OR DONE");
+            else if (Is_Bot(next)) After(Think(), Ai_Attack);
+            else Prompt("WAITING FOR " + players[next].Name);
         }
 
         /// <summary>Anyone but the defender holding a rank already on the table.</summary>
@@ -857,9 +918,9 @@ namespace Fool_WPF
             if (phase == Phase.Over || phase == Phase.Resolving) return;
 
             // defending: pick a hand card, then click the attack it should beat
-            if (defenderSeat == 0 && phase == Phase.Defend)
+            if (Is_Local(defenderSeat) && phase == Phase.Defend)
             {
-                if (players[0].Hand.Contains(c))
+                if (players[localSeat].Hand.Contains(c))
                 {
                     Toggle_Select(c, true);
                     return;
@@ -871,8 +932,9 @@ namespace Fool_WPF
                     Card answer = selected[0];
                     if (Fool_Ai.Beats(answer, target.Card, trump))
                     {
+                        if (Send_Intent_Beat(table.IndexOf(target), answer)) return;
                         selected.Clear();
-                        Beat(players[0], target, answer, Begin_Defend);
+                        Beat(players[localSeat], target, answer, Begin_Defend);
                     }
                     else
                     {
@@ -884,7 +946,7 @@ namespace Fool_WPF
             }
 
             // attacking: select one or more cards of the same rank
-            if (attackerSeat == 0 && phase == Phase.Attack && players[0].Hand.Contains(c))
+            if (Is_Local(attackerSeat) && phase == Phase.Attack && players[localSeat].Hand.Contains(c))
                 Toggle_Select(c, false);
         }
 
@@ -917,7 +979,7 @@ namespace Fool_WPF
 
         void Table_Clicked(object sender, MouseButtonEventArgs e)
         {
-            if (attackerSeat != 0 || phase != Phase.Attack || selected.Count == 0) return;
+            if (!Is_Local(attackerSeat) || phase != Phase.Attack || selected.Count == 0) return;
 
             if (table.Count > 0 && !Rank_On_Table(selected[0].Index))
             {
@@ -931,6 +993,7 @@ namespace Fool_WPF
             }
 
             List<Card> play = new List<Card>(selected);
+            if (Send_Intent_Attack(play)) return;
             selected.Clear();
             Play_Sequence(play, 0);
         }
@@ -938,7 +1001,7 @@ namespace Fool_WPF
         void Play_Sequence(List<Card> cards, int i)
         {
             if (i >= cards.Count) { Begin_Defend(); return; }
-            Play_Attack(players[0], cards[i], () => Play_Sequence(cards, i + 1));
+            Play_Attack(players[localSeat], cards[i], () => Play_Sequence(cards, i + 1));
         }
 
         bool Rank_On_Table(int rank)
@@ -949,16 +1012,18 @@ namespace Fool_WPF
         /// <summary>The one big button: play, throw in, finish the attack, or take.</summary>
         void Act_Clicked(object sender, RoutedEventArgs e)
         {
-            if (phase == Phase.Defend && defenderSeat == 0)
+            if (phase == Phase.Defend && Is_Local(defenderSeat))
             {
+                if (Joining) { netClient.Send_Take(); Prompt("SENT…"); return; }
                 Take_Table();
                 return;
             }
 
-            if (phase == Phase.Attack && attackerSeat == 0)
+            if (phase == Phase.Attack && Is_Local(attackerSeat))
             {
                 if (selected.Count > 0) { Table_Clicked(null, null); return; }
                 if (table.Count == 0) { Card_Fx.Refuse(actBtn); return; }
+                if (Joining) { netClient.Send_Done(); Prompt("SENT…"); return; }
                 Attack_Over();
             }
         }
@@ -1000,8 +1065,20 @@ namespace Fool_WPF
             return gm;
         }
 
-        void Gw_RetryBtn_Pressed() { music.Stop(); Content = new Game_Window(setup); }
-        void Gm_BackBtn_Pressed() { music.Stop(); Content = new Main_Menu(); }
+        void Gw_RetryBtn_Pressed()
+        {
+            // A networked match cannot be restarted unilaterally - go back to the lobby instead.
+            if (Hosting || Joining) { Gm_BackBtn_Pressed(); return; }
+            music.Stop();
+            Content = new Game_Window(setup);
+        }
+
+        void Gm_BackBtn_Pressed()
+        {
+            music.Stop();
+            Net_Leave();
+            Content = new Main_Menu();
+        }
 
         void Gm_Settingbtn_Pressed()
         {

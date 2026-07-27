@@ -104,6 +104,33 @@ and must be updated together — `CardGen` writes the first, so copy it over the
 > After replacing a `<Resource>` image, build with `--no-incremental`. MSBuild will happily keep
 > the previously embedded copy and the app shows stale art.
 
+## Multiplayer
+
+Peer-to-peer with an **authoritative host**: the lobby host runs the only simulation, clients
+send intents and render snapshots. There is no shared simulation, so nothing can desync, and a
+snapshot is built per recipient — **a client is never sent another player's hand**, so there is
+nothing on the wire to cheat with.
+
+| File | Role |
+| --- | --- |
+| [Net/Net_Protocol.cs](Fool_WPF/Net/Net_Protocol.cs) | Framing (4-byte length + UTF-8 JSON), message and DTO types |
+| [Net/Game_Host.cs](Fool_WPF/Net/Game_Host.cs) | `TcpListener`, peer list, seat assignment, UDP discovery beacon |
+| [Net/Game_Client.cs](Fool_WPF/Net/Game_Client.cs) | `TcpClient`, receive loop, `Discover()` LAN broadcast |
+| [Lobby_Window.xaml](Fool_WPF/Lobby_Window.xaml) | Host / join, settings, roster |
+| [Game_Window.Net.cs](Fool_WPF/Game_Window.Net.cs) | `Push()` snapshots, `Net_Input` validation, `Net_State` apply |
+
+- TCP **24700** for the game, UDP **24701** for discovery.
+- **LAN only.** Discovery is a subnet broadcast, and there is no NAT traversal — internet play
+  needs port forwarding or a relay, neither of which exists.
+- Seats nobody joins are filled by bots at the host's chosen difficulty.
+- The host **validates every intent** against real state (`Net_Input`) before applying it — turn
+  ownership, rank match, table room, and that the card actually beats its target. Never trust a
+  client message.
+- Clients hold **no rules**. `Net_State` rebuilds `players` / `table` from the DTO and renders;
+  other seats get face-down filler cards so counts and layout still work.
+- `Seat_Layout()` puts `localSeat` at the bottom, so a client in seat 2 still sees itself in the
+  hand position. Anything comparing against seat 0 is a bug — use `Is_Local(seat)`.
+
 ## Architecture
 
 **No MVVM.** Plain code-behind, manual event wiring, `UserControl` swapping for navigation.
