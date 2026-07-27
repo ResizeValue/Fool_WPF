@@ -10,17 +10,22 @@ namespace Fool_WPF
         List<int> lst = new List<int>();
         public Records_list()
         {
-            if (File.Exists("Records.dat"))
+            if (File.Exists(Game_Paths.Records))
             {
-                string[] str = File.ReadAllLines("Records.dat");
+                string[] str = File.ReadAllLines(Game_Paths.Records);
                 foreach (var item in str)
                 {
-                    lst.Add(Int32.Parse(item));
+                    // A blank or corrupted line used to take down the whole records screen.
+                    int record;
+                    if (Int32.TryParse(item, out record))
+                        lst.Add(record);
                 }
             }
             else
             {
-                File.Create("Records.dat");
+                // File.Create left the handle open, so the Save() later in the same session
+                // could fail with "the process cannot access the file".
+                File.WriteAllText(Game_Paths.Records, String.Empty);
             }
             lst.Sort();
             lst.Reverse();
@@ -37,7 +42,7 @@ namespace Fool_WPF
             {
                 save_lst.Add(item.ToString());
             }
-            File.WriteAllLines("Records.dat", save_lst);
+            File.WriteAllLines(Game_Paths.Records, save_lst);
         }
         public List<int> Records()
         {

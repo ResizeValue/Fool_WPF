@@ -34,7 +34,7 @@ namespace Fool_WPF
         }
         private void init_Music()
         {
-            mp.Open(new Uri("Sounds\\Main.mp3", UriKind.RelativeOrAbsolute));
+            mp.Open(new Uri(Game_Paths.Sound("Main.mp3")));
             mp.Volume = set.Music/100;
             mp.Balance = 0;
             mp.Position = new TimeSpan(0, 0, 0);

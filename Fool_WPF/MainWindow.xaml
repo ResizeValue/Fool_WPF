@@ -5,6 +5,6 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Fool_WPF"
         mc:Ignorable="d"
-        Title="MainWindow" Name="Window_Main" Height="900" Width="1200" MinHeight="800" MinWidth="1400" WindowStartupLocation="CenterOwner">
+        Title="Fool" Name="Window_Main" Height="900" Width="1400" MinHeight="800" MinWidth="1400" WindowStartupLocation="CenterScreen">
 
 </Window>

@@ -21,6 +21,8 @@ namespace Fool_WPF
     /// </summary>
     public partial class Game_Window : UserControl
     {
+        const double Card_Height = 150; // matches Card.SetStandartSettings and the BorderStyleHand style
+
         MediaPlayer music = new MediaPlayer();
         Settings set = new Settings();
 
@@ -66,7 +68,7 @@ namespace Fool_WPF
         }
         private void MusicP_Init() // music player
         {
-            music.Open(new Uri("Sounds\\MM_music.mp3", UriKind.RelativeOrAbsolute));
+            music.Open(new Uri(Game_Paths.Sound("MM_music.mp3")));
             music.Volume = set.Music / 100;
             music.Position = new TimeSpan(0, 0, 0);
             music.MediaEnded += Music_MediaEnded;
@@ -129,14 +131,14 @@ namespace Fool_WPF
                     item.Card_Select += MainWindow_Card_Select;
                 }
             }
-            Print_Hand(hand, My_Hand, My_Hand.Height - hand[0].Bord.Height - 20);
+            Print_Hand(hand, My_Hand, My_Hand.Height - Card_Height - 20);
             Print_Hand(Enem_hand, Enemy_Hand, 20);
-            
+
         }
         private void Start_Animation() // first distribution
         {
             Random rand = new Random();
-            int ind = rand.Next(0, deck.Count - 1);
+            int ind = rand.Next(0, deck.Count); // upper bound is exclusive - deck.Count - 1 never dealt the last card
             if (cnt % 2 != 1)
             {
                 deck[ind].Use = true;
@@ -162,7 +164,7 @@ namespace Fool_WPF
         private void Play_Card_Sound() // card sended on table sound
         {
             MediaPlayer mp_card = new MediaPlayer();
-            mp_card.Open(new Uri("c:\\fool\\fromdeck_sound.mp3", UriKind.RelativeOrAbsolute));
+            mp_card.Open(new Uri(Game_Paths.Sound("Card_Placed.mp3")));
             mp_card.Volume = set.Sound / 100;
             mp_card.Position = new TimeSpan(0, 0, 0);
             mp_card.SpeedRatio = 0.5;
@@ -176,7 +178,7 @@ namespace Fool_WPF
                 take = false;
             }
             hand.Sort();
-            Print_Hand(hand, My_Hand, My_Hand.Height - hand[0].Bord.Height - 20);
+            Print_Hand(hand, My_Hand, My_Hand.Height - Card_Height - 20);
             Print_Hand(Enem_hand, Enemy_Hand, 20);
             if (!turn)
             {
@@ -206,6 +208,8 @@ namespace Fool_WPF
         }
         private void AI_Turn()
         {
+            if (Enem_hand.Count == 0) // nothing to attack with - the end-of-game check will pick this up
+                return;
             take = true;
             Card card = Min(Enem_hand);
             card.Use = true;
@@ -343,14 +347,13 @@ namespace Fool_WPF
                 for (int j = 0; j < 4; j++)
                 {
                     Image img = new Image();
-                    string path = Environment.CurrentDirectory + "\\Resources\\Cards\\" + j + "\\" + i + ".png";
-                    img.Source = new BitmapImage(new Uri(path));
+                    img.Source = Card_Images.Face(i, j);
                     Card card = new Card(i, j, img);
                     deck.Add(card);
                 }
             }
             Random rand = new Random();
-            int index = rand.Next(0, deck.Count - 1);
+            int index = rand.Next(0, deck.Count); // upper bound is exclusive - the last card could never become trump
             Trump = deck[index];
             deck.Remove(Trump);
             trump = Trump.Suit;
@@ -406,7 +409,7 @@ namespace Fool_WPF
             Random rand = new Random();
             if ((player == true ? hand.Count : Enem_hand.Count) < 6)
             {
-                int ind = rand.Next(0, deck.Count - 1);
+                int ind = rand.Next(0, deck.Count); // upper bound is exclusive - the last card of the deck was never drawn
                 if (player)
                 {
                     deck[ind].Use = true;
@@ -767,7 +770,7 @@ namespace Fool_WPF
         private void Sound_CardPlaced() // card sound
         {
             MediaPlayer mp_turn = new MediaPlayer();
-            mp_turn.Open(new Uri("Sounds\\Card_Placed.mp3", UriKind.RelativeOrAbsolute));
+            mp_turn.Open(new Uri(Game_Paths.Sound("Card_Placed.mp3")));
             mp_turn.Volume = set.Sound / 100;
             mp_turn.Play();
         }

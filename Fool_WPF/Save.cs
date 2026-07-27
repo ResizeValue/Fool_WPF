@@ -12,10 +12,9 @@ namespace Fool_WPF
 
         public SaveInfo(string fileName)
         {
-            BinaryReader br = new BinaryReader(File.Open(fileName, FileMode.Open));
+            using BinaryReader br = new BinaryReader(File.Open(fileName, FileMode.Open));
             name = br.ReadString();
             turn = br.ReadInt32();
-            br.Close();
         }
 
         public override string ToString()

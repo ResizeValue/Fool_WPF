@@ -100,7 +100,8 @@ namespace Fool_WPF
 
         private void Music_Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
-            mp1.Volume = Music_Slider.Value/100;
+            if (mp1 != null) // the parameterless constructor leaves it unset
+                mp1.Volume = Music_Slider.Value/100;
         }
 
     }

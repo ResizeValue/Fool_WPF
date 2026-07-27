@@ -9,7 +9,10 @@ namespace Fool_WPF
     {
         public Saves()
         {
-            DirectoryInfo dinfo = new DirectoryInfo(Environment.CurrentDirectory + "\\Saves");
+            // Only SaveGame used to create this directory, so opening Load before ever
+            // saving threw DirectoryNotFoundException.
+            Game_Paths.EnsureSavesDir();
+            DirectoryInfo dinfo = new DirectoryInfo(Game_Paths.SavesDir);
 
             foreach (var item in dinfo.GetFiles())
             {

@@ -68,11 +68,8 @@ namespace Fool_WPF
         }
         public void SaveGame(string name)
         {
-            if(!Directory.Exists(Environment.CurrentDirectory + "\\Saves"))
-            {
-                Directory.CreateDirectory(Environment.CurrentDirectory + "\\Saves");
-            }
-            BinaryWriter bw = new BinaryWriter(File.Open(Environment.CurrentDirectory + "\\Saves\\" +name + ".dat", FileMode.Create));
+            Game_Paths.EnsureSavesDir();
+            using BinaryWriter bw = new BinaryWriter(File.Open(Game_Paths.Save(name), FileMode.Create));
             bw.Write(name);
             bw.Write(curturn);
             bw.Write(table.Count);
@@ -103,7 +100,6 @@ namespace Fool_WPF
             bw.Write(score);
             bw.Write(showDeck);
             bw.Write(showTrump);
-            bw.Close();
         }
 
         public void loadClass(List<Card> lst, BinaryReader br)
@@ -120,12 +116,12 @@ namespace Fool_WPF
             int ind = br.ReadInt32();
             int sui = br.ReadInt32();
             Image img = new Image();
-            img.Source = new BitmapImage(new Uri(Environment.CurrentDirectory + "\\Resources\\Cards\\" + sui + "\\" + ind + ".png"));
+            img.Source = Card_Images.Face(ind, sui);
             return new Card(ind,sui,img);
-        }        
+        }
         public void LoadGame(string name, out int act, out bool throws, out bool turn, out bool take, out int cturn, out string str, out int scorep, out bool sdeck, out bool strump)
         {
-            BinaryReader br = new BinaryReader(File.Open(Environment.CurrentDirectory + "\\Saves\\" + name + ".dat", FileMode.Open));
+            using BinaryReader br = new BinaryReader(File.Open(Game_Paths.Save(name), FileMode.Open));
             br.ReadString();
             cturn = br.ReadInt32();
             int cnt = br.ReadInt32();
@@ -162,7 +158,7 @@ namespace Fool_WPF
             int ind = br.ReadInt32();
             int sui = br.ReadInt32();
             Image img = new Image();
-            img.Source = new BitmapImage(new Uri(Environment.CurrentDirectory + "\\Resources\\Cards\\" + sui + "\\" + ind + ".png"));
+            img.Source = Card_Images.Face(ind, sui);
             Trump.Suit = sui;
             Trump.Index = ind;
             Trump.Img = img;

@@ -105,8 +105,8 @@ namespace Fool_WPF
 
         public void delAnims()
         {
-            bord.MouseEnter += null;
-            bord.MouseLeave += null;
+            bord.MouseEnter -= Bord_MouseEnter1;
+            bord.MouseLeave -= Bord_MouseLeave1;
         }
 
         private void Bord_MouseLeave1(object sender, System.Windows.Input.MouseEventArgs e)
@@ -183,7 +183,7 @@ namespace Fool_WPF
         public void set_BackImage()
         {
             ImageBrush imgBrush = new ImageBrush();
-            imgBrush.ImageSource = new BitmapImage(new Uri(Environment.CurrentDirectory+ "\\Resources\\Cards\\Back.png"));
+            imgBrush.ImageSource = Card_Images.Back();
             bord.Background = imgBrush;
         }
 

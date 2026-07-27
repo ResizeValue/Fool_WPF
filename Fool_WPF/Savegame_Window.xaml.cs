@@ -36,7 +36,7 @@ namespace Fool_WPF
             flag = true;
             if(fileName_tb.Text.Length > 0)
             {
-                if(File.Exists(Environment.CurrentDirectory + "\\Saves\\" + fileName_tb.Text + ".dat"))
+                if(File.Exists(Game_Paths.Save(fileName_tb.Text)))
                 {
                     Warning_Window ww = new Warning_Window("Name is already used!");
                     ww.BackBtn_Pressed += Ww_BackBtn_Pressed;
@@ -56,7 +56,7 @@ namespace Fool_WPF
                 Save_FileName.Invoke(fileName_tb.Text);
             else
             {
-                File.Delete("Saves\\" + listBox1.SelectedValue.ToString() + ".dat");
+                File.Delete(Game_Paths.Save(listBox1.SelectedValue.ToString()));
                 ReCreateBtn_Pressed.Invoke();
             }
         }

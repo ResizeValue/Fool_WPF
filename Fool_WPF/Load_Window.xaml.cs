@@ -53,7 +53,7 @@ namespace Fool_WPF
 
         private void Ww_ContinueBtn_Pressed()
         {
-            File.Delete("Saves\\" + listBox1.SelectedValue.ToString() + ".dat");
+            File.Delete(Game_Paths.Save(listBox1.SelectedValue.ToString()));
             ReCreateBtn_Pressed.Invoke();
         }
 
