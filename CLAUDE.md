@@ -127,80 +127,76 @@ handler swaps content. There is no shared app state object — every screen cons
 
 | File | Role |
 | --- | --- |
-| [Card.cs](Fool_WPF/Card.cs) | A card **and** its WPF `Border` visual. Holds `index` (0–8 → rank 6..A) and `suit` (0–3). Owns its own hover/scale/border animations. `IComparable` sorts by index only. |
-| [Game_Window.xaml.cs](Fool_WPF/Game_Window.xaml.cs) | ~1000 lines. All game state, all rules, the AI, all animations, save/load orchestration. The heart of the project. |
-| [GameInfo.cs](Fool_WPF/GameInfo.cs) | Binary save/load of a game session. Takes the live `List<Card>` references by reference and mutates them in place on load. |
+| [Card.cs](Fool_WPF/Card.cs) | A card **and** its WPF `Border` visual. Holds `index` (rank) and `suit`. `IComparable` sorts by index only. |
+| [Game_Setup.cs](Fool_WPF/Game_Setup.cs) | Match config (deck size, seats, difficulty) plus the `Card_Rank` / `Card_Suit` index constants. |
+| [Player.cs](Fool_WPF/Player.cs) | One seat, and `Attack` — an attack card paired with the card that answered it. |
+| [Fool_Ai.cs](Fool_WPF/Fool_Ai.cs) | Opponent behaviour per difficulty, plus the authoritative `Beats()` rule. |
+| [Game_Window.xaml.cs](Fool_WPF/Game_Window.xaml.cs) | Game state, turn flow, card flight, save/load orchestration. The heart of the project. |
+| [Game_State.cs](Fool_WPF/Game_State.cs) | Versioned binary save/load, including migration of original-format files. |
+| [Theme/Card_Fx.cs](Fool_WPF/Theme/Card_Fx.cs) | Eased/arcing card flight, impact bursts, float text, refuse shake, breathing glow. |
 | [Settings.cs](Fool_WPF/Settings.cs) | Fullscreen / difficulty / sound / music. Plain-text `Settings.dat`, 4 lines, positional. Auto-creates with defaults. |
 | [Game_Paths.cs](Fool_WPF/Game_Paths.cs) | Single place resolving every asset and data path against `AppContext.BaseDirectory`. |
 | [Card_Images.cs](Fool_WPF/Card_Images.cs) | Decode-once cache of the card face/back PNGs; frozen `BitmapImage`s. |
 | [Records_list.cs](Fool_WPF/Records_list.cs) | High scores. Plain-text `Records.dat`, one int per line, sorted descending. |
 | [Saves.cs](Fool_WPF/Saves.cs) / [Save.cs](Fool_WPF/Save.cs) | `Saves : List<SaveInfo>` enumerates `Saves/*.dat`; `SaveInfo` reads just the name + turn header for the load list. |
 
-### Game state (all fields on `Game_Window`)
+### Game state
 
-| Field | Meaning |
-| --- | --- |
-| `deck` | draw pile |
-| `hand` / `Enem_hand` | player / AI hands |
-| `table` | cards **played onto** the table (attacks) |
-| `temp_table` | cards involved in a completed beat — both the attacking card and the defending one get added here |
-| `temp_enemyHand` | AI's defending cards staged mid-animation, flushed to `Table` on animation completion |
-| `hang` | discard pile ("бита") |
-| `curCards` | currently selected card(s) awaiting placement |
-| `turn` | `true` = player is attacking, `false` = AI is attacking |
-| `tempturn` | animation lock — blocks input while a card is in flight |
-| `take` | the defender will be picking the table up |
-| `throwsUp` | the "throw in extra cards" phase is open |
-| `activeCards` | count of unbeaten attacking cards |
-| `score` | +10×index per card played, +101 per successful beat, +10×turns at game end |
+State lives in `List<Player> players` (**seat 0 is always the human**), with `attackerSeat` /
+`defenderSeat` indices and a `List<Attack>` for the table. `phase` (`Dealing`, `Attack`,
+`Defend`, `Resolving`, `Over`) drives the turn; **animation is cosmetic and never advances the
+game**. That is the key difference from v1, where turn flow ran out of animation `Completed`
+callbacks and could not be extended past two hands.
 
 ### Rules as implemented
 
-- Deck is **36 cards**: 9 ranks × 4 suits (`init_Deck()` loops `i<9`, `j<4`).
-- Trump is picked at random from the deck and set aside; when the deck empties it is drawn last
-  (`CheckForDeck()` handles the two-stage deck→trump visual hide).
-- Hands refill to 6 (`Player_GetCards`), attacker first.
-- Table caps at 6 attack slots (`table.Count < 7` guards, `Table` grid has 6 columns).
-- `Can_Beat(strike, beaten)`: trump beats non-trump; same-suit higher index beats; trump-vs-trump
-  by index.
-- End conditions in `End_Game()`: deck empty + both hands empty → draw (3); deck + AI hand
-  empty → **loss** (2); deck + player hand empty → **win** (1).
-- AI (`AI_React`, `Can_Beat(list, card)`, `AI_ThrowsUp`, `Min`): always plays its **lowest**
-  legal card, prefers same-suit over trump, throws in any matching rank that is not a trump.
-  A `DispatcherTimer` with a 1–3 s random delay simulates "thinking" (`Init_AI_React`).
-
-> The `Difficulty` setting is stored, displayed and persisted but **never read by the game
-> logic**. There is exactly one AI behaviour.
+- **Ranks are indexed 0..12 = 2,3,4,5,6,7,8,9,10,J,Q,K,A**, plus 13 for the joker. A 36-card
+  deck uses ranks 4..12; a 54-card deck uses everything plus two jokers (suit index 4).
+- The trump card is moved to the **bottom** of the deck so it is always drawn last.
+- 2–4 seats. Hands refill to 6, attacker first and defender last (`Draw_Order`).
+- Attacks cap at 6, or the defender's hand size if smaller (`Attack_Room`).
+- Every seat but the defender may throw in a rank already on the table (`Next_Thrower`).
+- A successful defender **attacks next**; if they took the pile, play passes over them.
+- Players retire once the deck is gone and their hand is empty. The last player still holding
+  cards is the fool.
+- `Fool_Ai.Beats()` is the single authority on what beats what — a joker beats anything and
+  nothing beats a joker. Do not re-implement this comparison anywhere else.
+- Difficulty is real: Easy random, Medium lowest-legal, Hard holds trumps and presses a short
+  defender, Very Hard also hoards top trumps for the endgame.
 
 ### Save format (`Saves/{name}.dat`, `BinaryWriter`)
 
-Strictly positional — reader and writer must stay in lockstep:
+Positional, but now **versioned**:
 
 ```
-string  name
-int     curTurn
-int     table.Count      → per card: int index, int suit, int gridColumn
-int     temp_table.Count → per card: int index, int suit, int gridColumn, double marginLeft, double marginBottom
-deck, hand, Enem_hand, temp_enemyHand, hang   → each: int count, then (int index, int suit) per card
-Trump   → int index, int suit
-int activeCards; bool throwsUp; bool turn; bool take; string statusText; int score; bool showDeck; bool showTrump
+string name                    ← SaveInfo reads these two for the load list
+int    turn
+string "FOOL2"                 ← magic; absent in original-build saves
+int deckSize, playerCount, difficulty, attacker, defender, score
+bool trumpTaken
+trump card, deck, discard
+table:   per attack → card, column, bool hasAnswer, [answer card]
+players: per seat   → hand, bool finished
 ```
 
-Changing anything in `SaveGame` requires the mirrored change in `LoadGame` and invalidates
-existing `.dat` files. There is no version field.
+Original-format files are still loadable: `Game_State.ReadLegacy` reads the old layout and
+shifts every rank index up by `Card_Rank.Six`, because v1 indexed 0..8 as 6..A.
+
+Changing the format means changing writer, reader **and** bumping the magic.
 
 ---
 
 ## Landmines — read before editing
 
-1. **`Card` mixes model and view.** Every card owns a `Border`. Reparenting bugs (`Children.Add`
-   on a card already in another panel) throw at runtime, not compile time. `SystemField` is the
-   scratch canvas used during flight animations; it gets `.Children.Clear()`-ed on completion.
-2. **Animation callbacks drive game flow.** `Dx_Completed`, `Dxy_Completed`, `Dx_ToCard_Completed`
-   are not cosmetic — they advance turns, deal cards and clear the table. Removing or reordering
-   an animation stalls the game.
-3. **`Start_Animation` recurses through `Dx_Completed`** until `cnt >= 12` to deal the opening
-   6+6. Not a loop — a callback chain.
+1. **`Card` mixes model and view.** Every card owns a `Border`, and a `Border` can only have one
+   parent. Adding a card to a panel while it is still in another **throws at runtime**. Every
+   render path detaches first — keep it that way when adding new ones.
+2. **Card flight re-parents.** `Fly_Card` / `Sweep_To` lift a card into `SystemField`, animate,
+   then hand it back at the position layout chose. They call `UpdateLayout()` first so the
+   destination is already measured, and clear the `Canvas.Left/Top` animations before restoring
+   the final coordinates — without that the held animation value wins over the set value.
+3. **Animation no longer drives flow.** Callbacks only chain the *next* animation. Game state
+   advances through `phase`. Do not put rules back into a `Completed` handler.
 4. **Layout is fixed-pixel throughout** (`Margin="350,170,350,170"` for modals, 700 px hand
    canvases, 150×100 cards). It does not adapt to small screens; `MainWindow` needs ≥1400×800.
 5. **Typo in the type name: `Recors_Window`** (missing `d`). It is spelled that way in the file

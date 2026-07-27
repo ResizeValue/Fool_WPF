@@ -200,7 +200,7 @@ namespace Fool_WPF
         {
             phase = Phase.Dealing;
             List<Player> order = Draw_Order();
-            int pending = 0;
+            List<Card> dealt = new List<Card>();
 
             foreach (Player p in order)
             {
@@ -210,15 +210,16 @@ namespace Fool_WPF
                     deck.RemoveAt(0);
                     if (c == trumpCard) trumpTaken = true;
                     p.Hand.Add(c);
-                    pending++;
+                    dealt.Add(c);
                 }
             }
 
+            Point from = Point_Of(deckImg);
             Update_Counts();
             Render_All_Hands();
+            UpdateLayout();                 // so the cards' landing spots are already measured
 
-            // one short beat so the deal reads as a deal rather than an instant snap
-            After(pending > 0 ? 0.32 : 0.05, done);
+            Fly_Many(dealt, from, 0.06, Card_Fx.Deal, done);
         }
 
         List<Player> Draw_Order()
@@ -254,6 +255,12 @@ namespace Fool_WPF
             p.Field.Children.Clear();
             if (p.Hand.Count == 0) return;
 
+            // A card may still be parented to the flight layer or the table; adding it to a
+            // second panel without detaching it first throws.
+            foreach (Card c in p.Hand)
+                if (c.Bord.Parent is Panel other && other != p.Field)
+                    other.Children.Remove(c.Bord);
+
             if (p.IsHuman) p.Hand.Sort();
 
             bool side = p.Field == SeatL || p.Field == SeatR;
@@ -288,11 +295,12 @@ namespace Fool_WPF
                 if (side)
                 {
                     // Side seats stack downward: a horizontal row would run into the menu tab
-                    // on the left and the trump slot on the right.
-                    double step = Math.Min(34, (260 - h) / Math.Max(1, p.Hand.Count - 1));
-                    x = fieldW / 2 - w / 2 + bow * 10;
-                    y = 34 + step * i;
-                    tilt = bow * 7;
+                    // on the left and the trump slot on the right. Kept short so the stack
+                    // clears the DISCARD / TRUMP captions below it.
+                    double step = Math.Min(26, (196 - h) / Math.Max(1, p.Hand.Count - 1));
+                    x = fieldW / 2 - w / 2 + bow * 9;
+                    y = 26 + step * i;
+                    tilt = bow * 6;
                 }
                 else if (p.IsHuman)
                 {
@@ -406,6 +414,93 @@ namespace Fool_WPF
             Canvas.SetTop(c.Bord, y);
         }
 
+        // ================= card flight =================
+
+        /// <summary>Top-left of an element in the flight layer's coordinates.</summary>
+        Point Point_Of(FrameworkElement el)
+        {
+            try { return el.TransformToVisual(SystemField).Transform(new Point(0, 0)); }
+            catch (InvalidOperationException) { return new Point(0, 0); }
+        }
+
+        /// <summary>
+        /// Move a card that has already been re-laid-out into its new home, but show it
+        /// travelling there: lift it into the flight layer, arc it across, then hand it back to
+        /// the panel it belongs to at the position layout picked.
+        /// </summary>
+        void Fly_Card(Card c, Point from, Duration d, double lift, Action done)
+        {
+            Panel home = c.Bord.Parent as Panel;
+            if (home == null) { done?.Invoke(); return; }
+
+            double hx = Canvas.GetLeft(c.Bord), hy = Canvas.GetTop(c.Bord);
+            if (Double.IsNaN(hx)) hx = 0;
+            if (Double.IsNaN(hy)) hy = 0;
+
+            Point to = Point_Of(c.Bord);
+            int z = Panel.GetZIndex(c.Bord);
+
+            home.Children.Remove(c.Bord);
+            SystemField.Children.Add(c.Bord);
+            Panel.SetZIndex(c.Bord, 5000);
+
+            Card_Fx.Fly(c.Bord, from, to, d, lift, 0, () =>
+            {
+                c.Bord.BeginAnimation(Canvas.LeftProperty, null);
+                c.Bord.BeginAnimation(Canvas.TopProperty, null);
+                SystemField.Children.Remove(c.Bord);
+                if (c.Bord.Parent == null) home.Children.Add(c.Bord);
+                Panel.SetZIndex(c.Bord, z);
+                Canvas.SetLeft(c.Bord, hx);
+                Canvas.SetTop(c.Bord, hy);
+                done?.Invoke();
+            });
+        }
+
+        /// <summary>Fly a batch out of one point, staggered, and call back once all have landed.</summary>
+        void Fly_Many(List<Card> cards, Point from, double stagger, Duration d, Action done)
+        {
+            if (cards.Count == 0) { After(0.05, done); return; }
+
+            int remaining = cards.Count;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                Card c = cards[i];
+                After(i * stagger, () => Fly_Card(c, from, d, 26, () =>
+                {
+                    if (--remaining == 0) done();
+                }));
+            }
+        }
+
+        /// <summary>
+        /// Clear cards off the table toward a target - the discard pile, or whoever just picked
+        /// the table up. They tumble on the way out.
+        /// </summary>
+        void Sweep_To(List<Card> cards, Point target, Action done)
+        {
+            if (cards.Count == 0) { After(0.05, done); return; }
+
+            int remaining = cards.Count;
+            foreach (Card card in cards)
+            {
+                Card c = card;
+                Point from = Point_Of(c.Bord);
+                if (c.Bord.Parent is Panel home) home.Children.Remove(c.Bord);
+                SystemField.Children.Add(c.Bord);
+                Panel.SetZIndex(c.Bord, 5000);
+
+                Card_Fx.Fly(c.Bord, from, target, Card_Fx.Sweep, 40, rng.Next(-180, 180), () =>
+                {
+                    c.Bord.BeginAnimation(Canvas.LeftProperty, null);
+                    c.Bord.BeginAnimation(Canvas.TopProperty, null);
+                    c.Bord.RenderTransform = null;
+                    SystemField.Children.Remove(c.Bord);
+                    if (--remaining == 0) done();
+                });
+            }
+        }
+
         Point Centre_Of(Card c, UIElement space)
         {
             try
@@ -476,6 +571,8 @@ namespace Fool_WPF
 
         void Play_Attack(Player p, Card c, Action done)
         {
+            Point from = Point_Of(c.Bord);          // where it sits in the hand right now
+
             p.Hand.Remove(c);
             Attack a = new Attack(c, table.Count);
             table.Add(a);
@@ -485,18 +582,23 @@ namespace Fool_WPF
             Render_Hand(p);
             Render_Table();
             Update_Counts();
+            UpdateLayout();
 
-            Card_Fx.Impact(FxField, Centre_Of(c, FxField), c.isTrump(trump) ? Accent() : Cyan(), 0.7);
             Sound_CardPlaced();
 
-            if (p.IsHuman)
+            Fly_Card(c, from, Card_Fx.Play, 52, () =>
             {
-                score += 10 * (c.Index + 1);
-                Card_Fx.FloatText(FxField, Centre_Of(c, FxField), "+" + (10 * (c.Index + 1)), Accent(), 17);
-                Update_Counts();
-            }
+                Point at = Centre_Of(c, FxField);
+                Card_Fx.Impact(FxField, at, c.isTrump(trump) ? Accent() : Cyan(), 0.8);
 
-            After(0.24, done);
+                if (p.IsHuman)
+                {
+                    score += 10 * (c.Index + 1);
+                    Card_Fx.FloatText(FxField, at, "+" + (10 * (c.Index + 1)), Accent(), 17);
+                    Update_Counts();
+                }
+                After(0.1, done);
+            });
         }
 
         void Begin_Defend()
@@ -530,6 +632,8 @@ namespace Fool_WPF
 
         void Beat(Player p, Attack a, Card answer, Action done)
         {
+            Point from = Point_Of(answer.Bord);
+
             p.Hand.Remove(answer);
             a.Answer = answer;
             answer.Show_Image();
@@ -537,20 +641,25 @@ namespace Fool_WPF
             Render_Hand(p);
             Render_Table();
             Update_Counts();
+            UpdateLayout();
 
-            Point at = Centre_Of(answer, FxField);
-            Card_Fx.Impact(FxField, at, answer.isTrump(trump) ? Accent() : Ok(),
-                           answer.Suit == Card_Suit.Joker ? 1.5 : 1.0);
             Sound_CardPlaced();
 
-            if (p.IsHuman)
+            // A beat comes down harder than a placement: less arc, bigger burst.
+            Fly_Card(answer, from, Card_Fx.Play, 34, () =>
             {
-                score += 101;
-                Card_Fx.FloatText(FxField, at, "+101", Ok(), 19);
-                Update_Counts();
-            }
+                Point at = Centre_Of(answer, FxField);
+                Card_Fx.Impact(FxField, at, answer.isTrump(trump) ? Accent() : Ok(),
+                               answer.Suit == Card_Suit.Joker ? 1.6 : 1.1);
 
-            After(0.26, done);
+                if (p.IsHuman)
+                {
+                    score += 101;
+                    Card_Fx.FloatText(FxField, at, "+101", Ok(), 19);
+                    Update_Counts();
+                }
+                After(0.1, done);
+            });
         }
 
         /// <summary>All attacks answered - the attackers may pile more on.</summary>
@@ -625,6 +734,8 @@ namespace Fool_WPF
 
             Point where = table.Count > 0 ? Centre_Of(table[0].Card, FxField) : new Point(0, 0);
 
+            // where the pile is headed: the loser's seat, or the discard slot
+            Point target;
             if (defenderTook)
             {
                 foreach (Card c in pile)
@@ -632,23 +743,36 @@ namespace Fool_WPF
                     c.Use = false;
                     def.Hand.Add(c);
                 }
-                Card_Fx.Impact(FxField, where, Bad(), 1.6);
+                target = def.Field != null
+                    ? Point_Of(def.Field)
+                    : Point_Of(hang_Img);
+                Card_Fx.Impact(FxField, where, Bad(), 1.7);
                 Card_Fx.FloatText(FxField, where, def.Name + " TAKES " + pile.Count, Bad(), 21);
             }
             else
             {
                 discard.AddRange(pile);
-                Card_Fx.Impact(FxField, where, Ok(), 1.6);
+                target = Point_Of(hang_Img);
+                Card_Fx.Impact(FxField, where, Ok(), 1.7);
                 Card_Fx.FloatText(FxField, where, "BEATEN", Ok(), 21);
                 if (defenderSeat != 0) score += 25;
             }
 
             table.Clear();
-            TableField.Children.Clear();
-            Render_All_Hands();
-            Render_Table();
 
-            After(0.55, () =>
+            Sweep_To(pile, target, () =>
+            {
+                TableField.Children.Clear();
+                Render_All_Hands();
+                Render_Table();
+                Update_Counts();
+                Continue_Round(defenderTook);
+            });
+        }
+
+        void Continue_Round(bool defenderTook)
+        {
+            After(0.2, () =>
             {
                 // roles rotate: a successful defender attacks next, otherwise play passes over them
                 int nextAttacker = defenderTook ? Next_Seat(defenderSeat) : defenderSeat;
