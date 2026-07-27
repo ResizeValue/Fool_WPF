@@ -1,86 +1,58 @@
-﻿<UserControl x:Class="Fool_WPF.GameMenu_Window"
+<UserControl x:Class="Fool_WPF.GameMenu_Window"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:Fool_WPF"
-             mc:Ignorable="d" 
-             d:DesignHeight="450" d:DesignWidth="300">
+             mc:Ignorable="d"
+             d:DesignHeight="900" d:DesignWidth="200">
     <UserControl.Resources>
-        <Style x:Key="Menuitem" TargetType="Label">
-            <Setter Property="FontSize" Value="36"/>
-            <Setter Property="Background" Value="{x:Null}"/>
-            <Setter Property="FontFamily" Value="Franklin Gothic Medium"/>
-            <Setter Property="Foreground" Value="Yellow"/>
-            <Setter Property="FontStyle" Value="Oblique"/>
+        <Style x:Key="GmLabel" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Head}"/>
             <Setter Property="FontWeight" Value="Bold"/>
-        </Style>
-        <Style x:Key="menuitem" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Style.Triggers>
-                <EventTrigger RoutedEvent="Button.MouseEnter">
-                    <EventTrigger.Actions>
-                        <SoundPlayerAction Source="menu_select.wav"/>
-                    </EventTrigger.Actions>
-                </EventTrigger>
-                <EventTrigger RoutedEvent="Button.Click">
-                    <EventTrigger.Actions>
-                        <SoundPlayerAction Source="menu_click.wav"/>
-                    </EventTrigger.Actions>
-                </EventTrigger>
-            </Style.Triggers>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
         </Style>
     </UserControl.Resources>
-    <Border Background="Black" VerticalAlignment="Stretch" BorderBrush="White" BorderThickness="0"  HorizontalAlignment="Stretch">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
 
-            <Button Name="Play" Style="{StaticResource menuitem}" Grid.Row="0" Click="Play_Click">
-                <Border>
-                    <StackPanel Orientation="Horizontal">
-                        <Label Content="Retry" Style="{StaticResource Menuitem}"/>
-                        <Image Source="/Retry.png" Width="30"/>
-                    </StackPanel>
-                </Border>
+    <!-- Slide-out rail pinned to the left edge of the board -->
+    <Grid>
+        <Rectangle Fill="#F2000000"/>
+        <Rectangle Fill="{StaticResource Br.TechGrid}" Opacity="0.6"/>
+        <Rectangle Fill="{StaticResource Br.Scanlines}" Opacity="0.6"/>
+        <Rectangle Width="2" HorizontalAlignment="Right" Fill="{StaticResource Br.AccentFill}" Opacity="0.8"/>
+
+        <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+            <StackPanel Orientation="Horizontal" Margin="20,0,0,14">
+                <Rectangle Style="{StaticResource Deco.TagLine}" Width="20"/>
+                <TextBlock Text="M E N U" Style="{StaticResource Txt.Tag}" Margin="10,0"/>
+            </StackPanel>
+            <Rectangle Height="1" Fill="#26FF8C00"/>
+
+            <Button Name="Play" Style="{StaticResource Btn.Menu}" Tag="01" Click="Play_Click">
+                <TextBlock Text="RETRY" Style="{StaticResource GmLabel}"/>
             </Button>
-            <Button Name="Save" Style="{StaticResource menuitem}" Grid.Row="1" Click="Save_Click">
-                <Border>
-                    <StackPanel Orientation="Horizontal">
-                        <Label Content="Save" Style="{StaticResource Menuitem}"/>
-                        <Image Source="/Resources/save.png" Width="30"/>
-                    </StackPanel>
-                </Border>
+            <Rectangle Height="1" Fill="#26FF8C00"/>
+
+            <Button Name="Save" Style="{StaticResource Btn.Menu}" Tag="02" Click="Save_Click">
+                <TextBlock Text="SAVE" Style="{StaticResource GmLabel}"/>
             </Button>
-            <Button Name="Load" Style="{StaticResource menuitem}" Grid.Row="2" Click="Load_Click">
-                <Border>
-                    <StackPanel Orientation="Horizontal">
-                        <Label Content="Load" Style="{StaticResource Menuitem}"/>
-                        <Image Source="/Resources/load.png" Width="30"/>
-                    </StackPanel>
-                </Border>
+            <Rectangle Height="1" Fill="#26FF8C00"/>
+
+            <Button Name="Load" Style="{StaticResource Btn.Menu}" Tag="03" Click="Load_Click">
+                <TextBlock Text="LOAD" Style="{StaticResource GmLabel}"/>
             </Button>
-            <Button Style="{StaticResource menuitem}" Grid.Row="3" Click="Settings_Click">
-                <StackPanel Orientation="Horizontal">
-                    <Label Content="Settings" Style="{StaticResource Menuitem}"/>
-                    <Image Source="/Resources/settings.png" Height="40"  Width="30"/>
-                </StackPanel>
+            <Rectangle Height="1" Fill="#26FF8C00"/>
+
+            <Button Style="{StaticResource Btn.Menu}" Tag="04" Click="Settings_Click">
+                <TextBlock Text="SETTINGS" Style="{StaticResource GmLabel}"/>
             </Button>
-            <Button Name="Exit" Style="{StaticResource menuitem}" Grid.Row="4" Click="Exit_Click">
-                <Border>
-                    <StackPanel Orientation="Horizontal">
-                        <Label Content="Exit" Style="{StaticResource Menuitem}"/>
-                        <Image Source="/Resources/Exit_icon.png" Height="25" Width="30"/>
-                    </StackPanel>
-                </Border>
+            <Rectangle Height="1" Fill="#26FF8C00"/>
+
+            <Button Name="Exit" Style="{StaticResource Btn.Menu}" Tag="05" Click="Exit_Click">
+                <TextBlock Text="QUIT" Style="{StaticResource GmLabel}"/>
             </Button>
-        </Grid>
-    </Border>
+            <Rectangle Height="1" Fill="#26FF8C00"/>
+        </StackPanel>
+    </Grid>
 </UserControl>

@@ -42,7 +42,8 @@ namespace Fool_WPF
             bord.BorderThickness = new Thickness(1);
             bord.HorizontalAlignment = HorizontalAlignment.Center;
             bord.VerticalAlignment = VerticalAlignment.Bottom;
-            bord.BorderBrush = new SolidColorBrush(Colors.Green);
+            bord.BorderBrush = Theme_Colors.Playable;
+            bord.SnapsToDevicePixels = true;
         }
 
         public bool isTrump(int trump)
@@ -68,7 +69,7 @@ namespace Fool_WPF
 
         public void Add_Table_Animations()
         {
-            bord.BorderBrush = new SolidColorBrush(Colors.Black);
+            bord.BorderBrush = Theme_Colors.OnTable;
             bord.MouseEnter += Bord_MouseEnter;
             bord.MouseLeave += Bord_MouseLeave;
             bord.BorderThickness = new Thickness(1);
@@ -83,9 +84,9 @@ namespace Fool_WPF
             ThicknessAnimation ta = new ThicknessAnimation(new Thickness(3), TimeSpan.FromSeconds(0.1), FillBehavior.HoldEnd);
             bord.BeginAnimation(Border.BorderThicknessProperty, ta);
         }
-        public void Set_Color(Color color)
+        public void Set_Color(Brush brush)
         {
-            bord.BorderBrush = new SolidColorBrush(color);
+            bord.BorderBrush = brush;
         }
         private void Bord_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
         {

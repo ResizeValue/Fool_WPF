@@ -26,18 +26,18 @@ namespace Fool_WPF
             score_tb.Text = score.ToString();
             if(index == 1)
             {
-                result_tb.Foreground = new SolidColorBrush(Colors.Green);
-                result_tb.Text = "You won!";
+                result_tb.Foreground = (Brush)FindResource("Br.Ok");
+                result_tb.Text = "VICTORY";
             }
             else if(index == 2)
             {
-                result_tb.Foreground = new SolidColorBrush(Colors.Red);
-                result_tb.Text = "You lost!";
+                result_tb.Foreground = (Brush)FindResource("Br.Bad");
+                result_tb.Text = "DEFEAT";
             }
             else
             {
-                result_tb.Foreground = new SolidColorBrush(Colors.Yellow);
-                result_tb.Text = "Draw!";
+                result_tb.Foreground = (Brush)FindResource("Br.Accent");
+                result_tb.Text = "DRAW";
             }
         }
 

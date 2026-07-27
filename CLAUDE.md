@@ -47,6 +47,57 @@ anywhere** and are the reason the output assembly is ~33 MB.
 
 ---
 
+## Theme (v2)
+
+The interface follows the Blacksmith Forge / Arknights-Endfield look from
+`C:\test\BForge-Site` (`src/index.css`, `src/styles/effects.css`). Everything visual lives in
+[Theme/Endfield.xaml](Fool_WPF/Theme/Endfield.xaml), merged in [App.xaml](Fool_WPF/App.xaml).
+
+| Token | Value |
+| --- | --- |
+| ground / panel | `#000000`, `#111111` → `#0A0A0A` gradient |
+| accent | `#FF8C00` → `#FF6B00` |
+| status | `#00FF66` ok, `#FF3B30` bad, `#00FFFF` cyan |
+| corner radius | **always zero** — the style is chamfers, not rounding |
+| chamfer | 10px TL+BR on buttons, 20–26px TR+BL on panels and cards |
+| textures | 50px tech grid, 3px scanlines, 28px diagonal stripes, vignette |
+| motion | 3px lift + glow on hover, sheen sweep across primary buttons, 0.18–0.2s |
+
+**Fonts are bundled** in [Fonts/](Fool_WPF/Fonts/) and referenced as
+`pack://application:,,,/Fonts/#Orbitron` — Orbitron (headings), Rajdhani (labels/UI),
+Exo 2 (body). All three are SIL OFL 1.1 with licences alongside. They are *not* installed on
+Windows by default, which is why they ship with the app. Google only publishes variable TTFs
+for Orbitron and Exo 2 and WPF ignores variable axes, so these are static instances pulled from
+the gstatic CDN.
+
+**Chamfered shapes** come from [Chamfer_Converter.cs](Fool_WPF/Theme/Chamfer_Converter.cs), an
+`IMultiValueConverter` fed `ActualWidth`/`ActualHeight` with a `"size;corners;inset"` parameter.
+Bind it to `Path.Data` for a shape that strokes correctly, or to `Clip` to mask a fill. A plain
+`Border` cannot do this — clipping a Border leaves no diagonal stroke.
+
+Card borders are built in code, so their colours are mirrored in
+[Theme/Theme_Colors.cs](Fool_WPF/Theme/Theme_Colors.cs). **Keep the two in step.**
+
+### Card art
+
+The 36 faces and the back are **generated**, not hand-drawn — see
+[tools/CardGen](tools/CardGen/Program.cs). To change the art, edit that and re-run:
+
+```powershell
+cd tools\CardGen ; dotnet run     # writes Fool_WPF\Resources\Cards\
+```
+
+It is deliberately **not** in `Fool_WPF.sln` so it never builds with the game. Faces are
+300×450; amber for diamonds/hearts, pale for clubs/spades; 6–10 use a classic two-column pip
+layout, J/Q/K a chamfered portrait plate with an Orbitron monogram, A a ringed emblem.
+
+`Resources/Cards/Back.png` (runtime, loaded by `Card_Images`) and `Resources/Back.png`
+(build-embedded, used by the XAML deck and discard slots) are the **same image in two places**
+and must be updated together — `CardGen` writes the first, so copy it over the second.
+
+> After replacing a `<Resource>` image, build with `--no-incremental`. MSBuild will happily keep
+> the previously embedded copy and the app shows stale art.
+
 ## Architecture
 
 **No MVVM.** Plain code-behind, manual event wiring, `UserControl` swapping for navigation.

@@ -23,7 +23,7 @@ namespace Fool_WPF
         public Warning_Window(string str)
         {
             InitializeComponent();
-            war_label.Content = str;
+            war_label.Text = str;
         }
 
         private void Button_Click(object sender, RoutedEventArgs e)

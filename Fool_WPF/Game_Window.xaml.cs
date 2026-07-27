@@ -463,9 +463,9 @@ namespace Fool_WPF
                 if (!temp_table.Contains(item))
                 {
                     if (Can_Beat(curCards[0], item))
-                        item.Set_Color(Colors.Green);
+                        item.Set_Color(Theme_Colors.CanBeat);
                     else
-                        item.Set_Color(Colors.Red);
+                        item.Set_Color(Theme_Colors.CannotBeat);
                 }
             }
         }
@@ -793,13 +793,13 @@ namespace Fool_WPF
             if (!turn)
             {
                 card.Style = FindResource("BorderStyleHand") as Style;
-                card.Set_Color(Colors.Green);
+                card.Set_Color(Theme_Colors.Playable);
                 card.Use = true;
             }
             else
             {
                 card.Style = FindResource("BorderStandartStyle") as Style;
-                card.Set_Color(Colors.Black);
+                card.Set_Color(Theme_Colors.OnTable);
                 card.Use = false;
             }
             Panel.SetZIndex(card.Bord, 99);
@@ -992,7 +992,7 @@ namespace Fool_WPF
             bord_Menu.Margin = new Thickness(0);
             bord_Menu.Child = null;
         }
-        private void Border_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) // end of turn button handler
+        private void Border_MouseLeftButtonUp(object sender, RoutedEventArgs e) // end of turn button handler
         {
             if (turn && table.Count < 1)
             { }

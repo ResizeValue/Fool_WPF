@@ -1,104 +1,86 @@
-﻿<UserControl x:Class="Fool_WPF.Game_Window"
+<UserControl x:Class="Fool_WPF.Game_Window"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:Fool_WPF"
              mc:Ignorable="d">
     <UserControl.Resources>
+
+        <!-- Card animations. These keys are looked up by name from Game_Window.xaml.cs and
+             Card.cs, so they must keep their names even though the visuals changed. -->
         <Storyboard x:Key="Table_Back_Animation">
-            <ThicknessAnimation 
-                       Duration="0:0:0.1" 
-                       To="1" 
-                       Storyboard.TargetProperty="BorderThickness" />
+            <ThicknessAnimation Duration="0:0:0.1" To="1" Storyboard.TargetProperty="BorderThickness"/>
         </Storyboard>
         <Storyboard x:Key="Table_Start_Animation">
-            <ThicknessAnimation 
-                       Duration="0:0:0.1" 
-                       To="3" 
-                       Storyboard.TargetProperty="BorderThickness" />
+            <ThicknessAnimation Duration="0:0:0.1" To="3" Storyboard.TargetProperty="BorderThickness"/>
         </Storyboard>
-        <Storyboard x:Key="Back_Animation" FillBehavior="HoldEnd" >
-            <ThicknessAnimation 
-                      Duration="0:0:0.3" 
-                      To="1" 
-                      Storyboard.TargetProperty="BorderThickness" />
-            <DoubleAnimation 
-                      Duration="0:0:0.3" 
-                      To="150" 
-                      Storyboard.TargetProperty="Height" />
-            <DoubleAnimation 
-                      Duration="0:0:0.3" 
-                      To="100" 
-                      Storyboard.TargetProperty="Width" />
-            <Int32Animation Duration="00:00:00"
-                      Storyboard.TargetProperty="(Panel.ZIndex)"
-                      From="100" To="99"/>
+        <Storyboard x:Key="Back_Animation" FillBehavior="HoldEnd">
+            <ThicknessAnimation Duration="0:0:0.3" To="1" Storyboard.TargetProperty="BorderThickness"/>
+            <DoubleAnimation Duration="0:0:0.3" To="150" Storyboard.TargetProperty="Height"/>
+            <DoubleAnimation Duration="0:0:0.3" To="100" Storyboard.TargetProperty="Width"/>
+            <Int32Animation Duration="00:00:00" Storyboard.TargetProperty="(Panel.ZIndex)" From="100" To="99"/>
         </Storyboard>
         <Storyboard x:Key="Front_Animation" FillBehavior="HoldEnd">
-            <ThicknessAnimation 
-                       Duration="0:0:0.1" 
-                       To="3" 
-                       Storyboard.TargetProperty="BorderThickness" />
-            <DoubleAnimation
-                       Duration="0:0:0.1" 
-                       To="160" 
-                       Storyboard.TargetProperty="Height" />
-            <DoubleAnimation
-                       Duration="0:0:0.1" 
-                       To="110" 
-                       Storyboard.TargetProperty="Width" />
-            <Int32Animation Duration="00:00:00"
-                       Storyboard.TargetProperty="(Panel.ZIndex)"
-                       From="99" To="100"/>
+            <ThicknessAnimation Duration="0:0:0.1" To="3" Storyboard.TargetProperty="BorderThickness"/>
+            <DoubleAnimation Duration="0:0:0.1" To="160" Storyboard.TargetProperty="Height"/>
+            <DoubleAnimation Duration="0:0:0.1" To="110" Storyboard.TargetProperty="Width"/>
+            <Int32Animation Duration="00:00:00" Storyboard.TargetProperty="(Panel.ZIndex)" From="99" To="100"/>
         </Storyboard>
+
         <Style x:Key="BorderStandartStyle">
-            <Setter Property="Border.Height" Value="150" />
-            <Setter Property="Border.Width" Value="100" />
-            <Setter Property="Border.BorderThickness" Value="1" />
-            <Setter Property="Border.HorizontalAlignment" Value="Center" />
-            <Setter Property="Border.VerticalAlignment" Value="Center" />
-            <Setter Property="Border.Background" Value="Green" />
-            <Setter Property="Border.BorderBrush" Value="Black" />
-            <Setter Property="Panel.ZIndex" Value="99" />
+            <Setter Property="Border.Height" Value="150"/>
+            <Setter Property="Border.Width" Value="100"/>
+            <Setter Property="Border.BorderThickness" Value="1"/>
+            <Setter Property="Border.HorizontalAlignment" Value="Center"/>
+            <Setter Property="Border.VerticalAlignment" Value="Center"/>
+            <Setter Property="Border.BorderBrush" Value="#59FF8C00"/>
+            <Setter Property="Panel.ZIndex" Value="99"/>
         </Style>
+
         <Style x:Key="BorderStyleChoose">
-            <Setter Property="Border.Height" Value="160" />
-            <Setter Property="Border.Width" Value="110" />
-            <Setter Property="Border.BorderThickness" Value="3" />
+            <Setter Property="Border.Height" Value="160"/>
+            <Setter Property="Border.Width" Value="110"/>
+            <Setter Property="Border.BorderThickness" Value="3"/>
+            <Setter Property="Border.BorderBrush" Value="{StaticResource Br.Accent}"/>
+            <Setter Property="Panel.ZIndex" Value="100"/>
+            <Setter Property="Border.Effect">
+                <Setter.Value>
+                    <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="26"
+                                      ShadowDepth="0" Opacity="0.95"/>
+                </Setter.Value>
+            </Setter>
         </Style>
+
         <Style x:Key="BorderStyleTable" TargetType="Border">
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Trigger.EnterActions>
                         <BeginStoryboard>
                             <Storyboard>
-                                <ThicknessAnimation 
-                                            Duration="0:0:0.1" 
-                                            To="3" 
-                                            Storyboard.TargetProperty="BorderThickness" />
+                                <ThicknessAnimation Duration="0:0:0.1" To="3"
+                                                    Storyboard.TargetProperty="BorderThickness"/>
                             </Storyboard>
                         </BeginStoryboard>
                     </Trigger.EnterActions>
                     <Trigger.ExitActions>
                         <BeginStoryboard>
                             <Storyboard>
-                                <ThicknessAnimation 
-                                            Duration="0:0:0.1" 
-                                            To="1" 
-                                            Storyboard.TargetProperty="BorderThickness" />
+                                <ThicknessAnimation Duration="0:0:0.1" To="1"
+                                                    Storyboard.TargetProperty="BorderThickness"/>
                             </Storyboard>
                         </BeginStoryboard>
                     </Trigger.ExitActions>
                 </Trigger>
             </Style.Triggers>
         </Style>
+
         <Style x:Key="BorderStyleHand" TargetType="Border">
-            <Setter Property="Border.Height" Value="150" />
-            <Setter Property="Border.Width" Value="100" />
-            <Setter Property="Border.BorderThickness" Value="1" />
-            <Setter Property="Border.BorderBrush" Value="Green" />
-            <Setter Property="Panel.ZIndex" Value="99" />
+            <Setter Property="Border.Height" Value="150"/>
+            <Setter Property="Border.Width" Value="100"/>
+            <Setter Property="Border.BorderThickness" Value="1"/>
+            <Setter Property="Border.BorderBrush" Value="{StaticResource Br.Accent}"/>
+            <Setter Property="Panel.ZIndex" Value="99"/>
             <Style.Triggers>
                 <EventTrigger RoutedEvent="Border.MouseEnter">
                     <BeginStoryboard Storyboard="{StaticResource Front_Animation}" x:Name="fa"/>
@@ -109,121 +91,177 @@
                 </EventTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- Slot label above the deck / trump / discard positions -->
+        <Style x:Key="SlotTag" TargetType="TextBlock" BasedOn="{StaticResource Txt.Tag}">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Opacity" Value="0.55"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="HudNum" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Head}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Foreground" Value="{StaticResource Br.Accent}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
     </UserControl.Resources>
-    <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-        <Image VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Panel.ZIndex="90" Source="/Test_Texture.png"/>
-        <Border VerticalAlignment="Bottom"  HorizontalAlignment="Stretch" Panel.ZIndex="10000">
-            <StatusBar Name="stat_bar" Background="Transparent">
-                <StatusBar.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                        </Grid>
-                    </ItemsPanelTemplate>
-                </StatusBar.ItemsPanel>
-                <StatusBarItem>
-                    <TextBlock Text="Deck cards count:" Foreground="Yellow" FontSize="16"/>
-                </StatusBarItem>
-                <StatusBarItem Margin="130,0,0,0">
-                    <TextBlock Name="dcount_tb" Text="0" Foreground="Yellow" FontSize="16"/>
-                </StatusBarItem>
-                <StatusBarItem Grid.Column="1" HorizontalAlignment="Center" Margin="0,0,0,0">
-                    <TextBlock Text="Hand cards count:" Foreground="Yellow" FontSize="16"/>
-                </StatusBarItem>
-                <StatusBarItem  Grid.Column="1" HorizontalAlignment="Center" Margin="150,0,0,0">
-                    <TextBlock Name="hcount_tb" Text="0" Foreground="Yellow" FontSize="16"/>
-                </StatusBarItem>
-                <StatusBarItem  Grid.Column="2"  HorizontalAlignment="Right" Margin="0,0,10,0">
-                    <TextBlock Text="Enemy cards count:" Foreground="Yellow" FontSize="16"/>
-                </StatusBarItem>
-                <StatusBarItem  Grid.Column="2" HorizontalAlignment="Right">
-                    <TextBlock Name="ecount_tb" Text="0" Foreground="Yellow" FontSize="16"/>
-                </StatusBarItem>
-            </StatusBar>
+
+    <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch" ClipToBounds="True">
+
+        <!-- Table surface -->
+        <Rectangle Panel.ZIndex="0">
+            <Rectangle.Fill>
+                <RadialGradientBrush GradientOrigin="0.5,0.42" Center="0.5,0.42" RadiusX="0.78" RadiusY="0.78">
+                    <GradientStop Color="#FF14100C" Offset="0"/>
+                    <GradientStop Color="#FF080808" Offset="0.6"/>
+                    <GradientStop Color="#FF000000" Offset="1"/>
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle Fill="{StaticResource Br.TechGrid}" Panel.ZIndex="1"/>
+        <Rectangle Fill="{StaticResource Br.DiagStripes}" Panel.ZIndex="1"/>
+        <Rectangle Fill="{StaticResource Br.Scanlines}" Opacity="0.7" Panel.ZIndex="1"/>
+        <Rectangle Fill="{StaticResource Br.Vignette}" Panel.ZIndex="2"/>
+
+        <!-- HUD strip -->
+        <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Panel.ZIndex="10000"
+                Background="#D9000000" Height="42">
+            <Grid Name="stat_bar" Margin="34,0">
+                <Rectangle Height="1" VerticalAlignment="Top" Fill="#33FF8C00"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBlock Text="DECK" Style="{StaticResource Txt.Tag}" Opacity="0.5" VerticalAlignment="Center"/>
+                    <TextBlock Name="dcount_tb" Text="0" Style="{StaticResource HudNum}" Margin="12,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="YOUR HAND" Style="{StaticResource Txt.Tag}" Opacity="0.5" VerticalAlignment="Center"/>
+                    <TextBlock Name="hcount_tb" Text="0" Style="{StaticResource HudNum}" Margin="12,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock Text="OPPONENT" Style="{StaticResource Txt.Tag}" Opacity="0.5" VerticalAlignment="Center"/>
+                    <TextBlock Name="ecount_tb" Text="0" Style="{StaticResource HudNum}" Margin="12,0,0,0"/>
+                </StackPanel>
+            </Grid>
         </Border>
-        <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Panel.ZIndex="8000" Margin="350,170,350,170">
-            <Border Name="Window_Border" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Column="1" Grid.Row="1"/>
+
+        <!-- Screen corner brackets -->
+        <Grid IsHitTestVisible="False" Margin="16,16,16,58" Panel.ZIndex="3">
+            <Border Width="54" Height="54" HorizontalAlignment="Left" VerticalAlignment="Top"
+                    BorderBrush="#40FF8C00" BorderThickness="2,2,0,0"/>
+            <Border Width="54" Height="54" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    BorderBrush="#40FF8C00" BorderThickness="0,2,2,0"/>
+            <Border Width="54" Height="54" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                    BorderBrush="#40FF8C00" BorderThickness="2,0,0,2"/>
+            <Border Width="54" Height="54" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    BorderBrush="#40FF8C00" BorderThickness="0,0,2,2"/>
         </Grid>
-        <Grid Name="menu_Grid" MinWidth="20" HorizontalAlignment="Left" VerticalAlignment="Stretch" Panel.ZIndex="5000">
-            <Border Name="bord_Menu" MinWidth="20" Width="20" HorizontalAlignment="Left" Background="Transparent" VerticalAlignment="Stretch" Panel.ZIndex="5000"
-                    MouseLeave="Border_MouseLeave" MouseEnter="Border_MouseEnter">
-            </Border>
+
+        <!-- Modal host for the in-game panels -->
+        <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Panel.ZIndex="8000">
+            <Border Name="Window_Border" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
         </Grid>
-        <Grid Panel.ZIndex="200" VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
-            <Canvas Name="SystemField" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Panel.ZIndex="2000"/>
+
+        <!-- Left-edge hover strip that reveals the game menu -->
+        <Grid Name="menu_Grid" MinWidth="20" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+              Panel.ZIndex="5000">
+            <Border Name="bord_Menu" MinWidth="20" Width="20" HorizontalAlignment="Left"
+                    Background="Transparent" VerticalAlignment="Stretch" Panel.ZIndex="5000"
+                    MouseLeave="Border_MouseLeave" MouseEnter="Border_MouseEnter"/>
+            <!-- grip hint so the strip is discoverable -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7,0,0,0"
+                        IsHitTestVisible="False">
+                <Rectangle Width="3" Height="3" Fill="{StaticResource Br.Accent}" Opacity="0.6" Margin="0,3"/>
+                <Rectangle Width="3" Height="3" Fill="{StaticResource Br.Accent}" Opacity="0.6" Margin="0,3"/>
+                <Rectangle Width="3" Height="3" Fill="{StaticResource Br.Accent}" Opacity="0.6" Margin="0,3"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Playfield. Bottom margin keeps the player's hand clear of the HUD strip. -->
+        <Grid Panel.ZIndex="200" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+              Margin="0,0,0,42">
+            <Canvas Name="SystemField" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                    Panel.ZIndex="2000"/>
             <Grid VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="180"/>
                     <RowDefinition Height="600*"/>
                     <RowDefinition Height="180"/>
                 </Grid.RowDefinitions>
+
+                <!-- Opponent -->
                 <Grid Height="180" HorizontalAlignment="Stretch" VerticalAlignment="Top" Grid.Row="0">
-                    <Canvas Name="Enemy_Hand" HorizontalAlignment="Center" Height="200" Width="700" VerticalAlignment="Top"/>
+                    <Canvas Name="Enemy_Hand" HorizontalAlignment="Center" Height="200" Width="700"
+                            VerticalAlignment="Top"/>
                 </Grid>
+
+                <!-- Player -->
                 <Grid Height="200" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Grid.Row="2">
-                    <Canvas Name="My_Hand" HorizontalAlignment="Center" Height="200" Width="700" VerticalAlignment="Bottom"/>
+                    <Canvas Name="My_Hand" HorizontalAlignment="Center" Height="200" Width="700"
+                            VerticalAlignment="Bottom"/>
                 </Grid>
+
                 <Grid Grid.Row="1">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="170"/>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="170"/>
                     </Grid.ColumnDefinitions>
-                    <Border VerticalAlignment="Top" Margin="0,50,0,0" HorizontalAlignment="Stretch" Height="40" BorderThickness="4" Panel.ZIndex="6000"
-                        Grid.Row="1" Grid.Column="2" MouseLeftButtonUp="Border_MouseLeftButtonUp"  CornerRadius="20">
-                        <Border.Background>
-                            <SolidColorBrush x:Name="br1" Color="Yellow"/>
-                        </Border.Background>
-                        <Border.BorderBrush>
-                            <SolidColorBrush x:Name="gr_br" Color="LightYellow"/>
-                        </Border.BorderBrush>
-                        <Border.Triggers>
-                            <EventTrigger RoutedEvent="Border.MouseEnter">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <ColorAnimation Storyboard.TargetProperty="Color"
-                                                    Storyboard.TargetName="br1"
-                                                    To="LightYellow" Duration="0:0:0.2"/>
-                                        <ColorAnimation Storyboard.TargetProperty="Color"
-                                                    Storyboard.TargetName="gr_br"
-                                                    To="Yellow" Duration="0:0:0.2"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <EventTrigger RoutedEvent="Border.MouseLeave">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <ColorAnimation Storyboard.TargetProperty="Color"
-                                                    Storyboard.TargetName="br1"
-                                                    To="Yellow" Duration="0:0:0.2"/>
-                                        <ColorAnimation Storyboard.TargetProperty="Color"
-                                                    Storyboard.TargetName="gr_br"
-                                                    To="LightYellow" Duration="0:0:0.2"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                        </Border.Triggers>
-                        <TextBlock Name="endBnt_tb" HorizontalAlignment="Center" FontSize="13" FontWeight="DemiBold"  VerticalAlignment="Center" Text="Text"/>
-                    </Border>
-                    <Image Name="TrumpImg" Margin="0,0,25,0" HorizontalAlignment="Right" Height="150" VerticalAlignment="Center" Width="100" Grid.Column="2" Grid.Row="1"/>
-                    <Image Name="deckImg" Margin="0,75,25,0" HorizontalAlignment="Right" Height="150" VerticalAlignment="Center" Width="100" RenderTransformOrigin="0.5,0.5" Source="/Resources/Back.png" Grid.Column="2" Grid.Row="1">
-                        <Image.RenderTransform>
-                            <TransformGroup>
-                                <ScaleTransform/>
-                                <SkewTransform/>
-                                <RotateTransform Angle="90"/>
-                                <TranslateTransform/>
-                            </TransformGroup>
-                        </Image.RenderTransform>
-                    </Image>
-                    <Image Name="hang_Img" Margin="25,0,0,0" HorizontalAlignment="Left" Height="150" VerticalAlignment="Center" Width="100" Source="/Resources/Back.png" Visibility="Hidden" Grid.Row="1"/>
-                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Column="1" Grid.Row="1">
-                        <Border CornerRadius="10" Background="Transparent" BorderThickness="2" BorderBrush="Gold" MouseLeftButtonDown="Img_Table_MouseLeftButtonDown"/>
-                        <Grid Name="Table"  HorizontalAlignment="Stretch" VerticalAlignment="Center">
+
+                    <!-- Turn / action button -->
+                    <Button Grid.Column="2" Name="endTurnBtn" Style="{StaticResource Btn.Primary}"
+                            VerticalAlignment="Top" HorizontalAlignment="Stretch" Margin="8,44,14,0"
+                            Panel.ZIndex="6000" Padding="6,10" FontSize="13"
+                            Click="Border_MouseLeftButtonUp">
+                        <TextBlock Name="endBnt_tb" Text="" TextAlignment="Center" TextWrapping="Wrap"/>
+                    </Button>
+
+                    <!-- Trump + deck stack -->
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                Margin="0,30,0,0">
+                        <TextBlock Text="T R U M P" Style="{StaticResource SlotTag}" Margin="0,0,0,6"/>
+                        <Grid Width="100" Height="150">
+                            <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
+                            <Image Name="TrumpImg" Stretch="Fill"/>
+                        </Grid>
+                        <Grid Width="100" Height="150" Margin="0,10,0,0">
+                            <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
+                            <Image Name="deckImg" Stretch="Fill" Source="/Resources/Back.png"/>
+                        </Grid>
+                        <TextBlock Text="D E C K" Style="{StaticResource SlotTag}" Margin="0,6,0,0"/>
+                    </StackPanel>
+
+                    <!-- Discard -->
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="D I S C A R D" Style="{StaticResource SlotTag}" Margin="0,0,0,6"/>
+                        <Grid Width="100" Height="150">
+                            <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
+                            <Image Name="hang_Img" Stretch="Fill" Source="/Resources/Back.png"
+                                   Visibility="Hidden"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Battle area -->
+                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Grid.Column="1"
+                          Margin="0,10,0,10">
+                        <Grid Name="tableFrame" MouseLeftButtonDown="Img_Table_MouseLeftButtonDown"
+                              Background="#0DFFFFFF">
+                            <Path Stroke="{StaticResource Br.LineHot}" StrokeThickness="1.5"
+                                  Fill="#0A000000">
+                                <Path.Data>
+                                    <MultiBinding Converter="{StaticResource Chamfer}"
+                                                  ConverterParameter="26;TR,BL;0.75">
+                                        <Binding ElementName="tableFrame" Path="ActualWidth"/>
+                                        <Binding ElementName="tableFrame" Path="ActualHeight"/>
+                                    </MultiBinding>
+                                </Path.Data>
+                            </Path>
+                            <TextBlock Text="B A T T L E   A R E A" Style="{StaticResource Txt.Tag}"
+                                       Opacity="0.28" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                       Margin="0,12,0,0" IsHitTestVisible="False"/>
+                        </Grid>
+
+                        <Grid Name="Table" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="100*"/>
                                 <ColumnDefinition Width="100*"/>

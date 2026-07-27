@@ -1,0 +1,731 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Fool_WPF">
+
+    <!-- ============================================================
+         Endfield / Blacksmith Forge theme.
+         Palette, geometry and motion lifted from the site's CSS:
+         black ground, #ff8c00 accent, zero radius, chamfered corners,
+         L-bracket framing, scanlines and a 50px tech grid.
+         ============================================================ -->
+
+    <local:Chamfer_Converter x:Key="Chamfer"/>
+
+    <!-- Colours -->
+    <Color x:Key="Clr.Bg">#FF000000</Color>
+    <Color x:Key="Clr.Panel">#FF111111</Color>
+    <Color x:Key="Clr.PanelDeep">#FF0A0A0A</Color>
+    <Color x:Key="Clr.Accent">#FFFF8C00</Color>
+    <Color x:Key="Clr.AccentDark">#FFFF6B00</Color>
+    <Color x:Key="Clr.Cyan">#FF00FFFF</Color>
+    <Color x:Key="Clr.Ok">#FF00FF66</Color>
+    <Color x:Key="Clr.Bad">#FFFF3B30</Color>
+    <Color x:Key="Clr.Fg">#FFFFFFFF</Color>
+
+    <SolidColorBrush x:Key="Br.Bg" Color="{StaticResource Clr.Bg}"/>
+    <SolidColorBrush x:Key="Br.Accent" Color="{StaticResource Clr.Accent}"/>
+    <SolidColorBrush x:Key="Br.AccentDark" Color="{StaticResource Clr.AccentDark}"/>
+    <SolidColorBrush x:Key="Br.Cyan" Color="{StaticResource Clr.Cyan}"/>
+    <SolidColorBrush x:Key="Br.Ok" Color="{StaticResource Clr.Ok}"/>
+    <SolidColorBrush x:Key="Br.Bad" Color="{StaticResource Clr.Bad}"/>
+    <SolidColorBrush x:Key="Br.Fg" Color="{StaticResource Clr.Fg}"/>
+    <SolidColorBrush x:Key="Br.Muted" Color="#B3FFFFFF"/>
+    <SolidColorBrush x:Key="Br.Dim" Color="#66FFFFFF"/>
+    <SolidColorBrush x:Key="Br.Line" Color="#33FF8C00"/>
+    <SolidColorBrush x:Key="Br.LineHot" Color="#99FF8C00"/>
+    <SolidColorBrush x:Key="Br.Wash" Color="#1AFF8C00"/>
+    <SolidColorBrush x:Key="Br.Scrim" Color="#D9000000"/>
+
+    <LinearGradientBrush x:Key="Br.PanelFill" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource Clr.Panel}" Offset="0"/>
+        <GradientStop Color="{StaticResource Clr.PanelDeep}" Offset="1"/>
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="Br.AccentFill" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource Clr.Accent}" Offset="0"/>
+        <GradientStop Color="{StaticResource Clr.AccentDark}" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Textures -->
+    <DrawingBrush x:Key="Br.TechGrid" TileMode="Tile" Viewport="0,0,50,50"
+                  ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#0DFF8C00">
+                <GeometryDrawing.Geometry>
+                    <GeometryGroup>
+                        <RectangleGeometry Rect="0,0,50,1"/>
+                        <RectangleGeometry Rect="0,0,1,50"/>
+                    </GeometryGroup>
+                </GeometryDrawing.Geometry>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <DrawingBrush x:Key="Br.Scanlines" TileMode="Tile" Viewport="0,0,3,3"
+                  ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#26000000">
+                <GeometryDrawing.Geometry>
+                    <RectangleGeometry Rect="0,0,3,1"/>
+                </GeometryDrawing.Geometry>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <DrawingBrush x:Key="Br.DiagStripes" TileMode="Tile" Viewport="0,0,28,28"
+                  ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#08FF8C00">
+                <GeometryDrawing.Geometry>
+                    <PathGeometry Figures="M0,28 L28,0 L28,10 L10,28 Z"/>
+                </GeometryDrawing.Geometry>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <RadialGradientBrush x:Key="Br.Vignette" GradientOrigin="0.5,0.5" Center="0.5,0.5"
+                         RadiusX="0.75" RadiusY="0.75">
+        <GradientStop Color="#00000000" Offset="0.45"/>
+        <GradientStop Color="#B3000000" Offset="1"/>
+    </RadialGradientBrush>
+
+    <!-- Typography -->
+    <FontFamily x:Key="Font.Head">pack://application:,,,/Fonts/#Orbitron</FontFamily>
+    <FontFamily x:Key="Font.Sub">pack://application:,,,/Fonts/#Rajdhani</FontFamily>
+    <FontFamily x:Key="Font.Body">pack://application:,,,/Fonts/#Exo 2</FontFamily>
+
+    <Style x:Key="Txt.H1" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Head}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="34"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+    </Style>
+
+    <Style x:Key="Txt.H2" TargetType="TextBlock" BasedOn="{StaticResource Txt.H1}">
+        <Setter Property="FontSize" Value="22"/>
+    </Style>
+
+    <!-- Small spaced-out technical caption, the site's .tag-text -->
+    <Style x:Key="Txt.Tag" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Accent}"/>
+        <Setter Property="Opacity" Value="0.85"/>
+    </Style>
+
+    <Style x:Key="Txt.Label" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Muted}"/>
+    </Style>
+
+    <Style x:Key="Txt.Body" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Body}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Muted}"/>
+    </Style>
+
+    <!-- Reusable pieces -->
+
+    <!-- The four L-shaped brackets that frame every panel on the site. -->
+    <Style x:Key="Deco.Bracket" TargetType="Border">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Br.LineHot}"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+
+    <ControlTemplate x:Key="Tpl.Brackets">
+        <Grid IsHitTestVisible="False">
+            <Border Style="{StaticResource Deco.Bracket}" HorizontalAlignment="Left"
+                    VerticalAlignment="Top" BorderThickness="2,2,0,0" Margin="-3"/>
+            <Border Style="{StaticResource Deco.Bracket}" HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom" BorderThickness="0,0,2,2" Margin="-3"/>
+        </Grid>
+    </ControlTemplate>
+
+    <!-- Chamfered dark panel used for every dialog. -->
+    <Style x:Key="Panel.Chamfer" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid x:Name="root">
+                        <Path Fill="{StaticResource Br.PanelFill}"
+                              Stroke="{StaticResource Br.LineHot}" StrokeThickness="1">
+                            <Path.Data>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="20;TR,BL;0.5">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Path.Data>
+                        </Path>
+                        <Rectangle Fill="{StaticResource Br.TechGrid}" IsHitTestVisible="False" Opacity="0.7">
+                            <Rectangle.Clip>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="20;TR,BL;0">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Rectangle.Clip>
+                        </Rectangle>
+                        <Rectangle Fill="{StaticResource Br.Scanlines}" IsHitTestVisible="False" Opacity="0.5">
+                            <Rectangle.Clip>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="20;TR,BL;0">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Rectangle.Clip>
+                        </Rectangle>
+                        <Control Template="{StaticResource Tpl.Brackets}" Margin="6"/>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Padding" Value="28"/>
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="40"
+                                  ShadowDepth="0" Opacity="0.22"/>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Buttons -->
+
+    <!-- Solid accent button: chamfered TL/BR, sheen sweep and lift on hover. -->
+    <Style x:Key="Btn.Primary" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="17"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Padding" Value="26,11"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root" Background="Transparent">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="lift"/>
+                        </Grid.RenderTransform>
+                        <Path x:Name="shape" Fill="{StaticResource Br.AccentFill}"
+                              Stroke="{StaticResource Br.Accent}" StrokeThickness="1">
+                            <Path.Data>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="10;TL,BR;0.5">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Path.Data>
+                        </Path>
+                        <!-- sheen that sweeps across on hover -->
+                        <Grid x:Name="sheenHost" IsHitTestVisible="False">
+                            <Grid.Clip>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="10;TL,BR;0">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Grid.Clip>
+                            <Rectangle x:Name="sheen" Width="70" HorizontalAlignment="Left" Opacity="0">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#00FFFFFF" Offset="0"/>
+                                        <GradientStop Color="#59FFFFFF" Offset="0.5"/>
+                                        <GradientStop Color="#00FFFFFF" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                                <Rectangle.RenderTransform>
+                                    <TranslateTransform x:Name="sheenMove" X="-90"/>
+                                </Rectangle.RenderTransform>
+                            </Rectangle>
+                        </Grid>
+                        <ContentPresenter Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <EventTrigger RoutedEvent="MouseEnter">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="lift" Storyboard.TargetProperty="Y"
+                                                     To="-3" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="sheen" Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0.05"/>
+                                    <DoubleAnimation Storyboard.TargetName="sheenMove" Storyboard.TargetProperty="X"
+                                                     From="-90" To="420" Duration="0:0:0.55"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="MouseLeave">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="lift" Storyboard.TargetProperty="Y"
+                                                     To="0" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="sheen" Storyboard.TargetProperty="Opacity"
+                                                     To="0" Duration="0:0:0.15"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="root" Property="Effect">
+                                <Setter.Value>
+                                    <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="28"
+                                                      ShadowDepth="0" Opacity="0.85"/>
+                                </Setter.Value>
+                            </Setter>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="shape" Property="Fill" Value="{StaticResource Br.AccentDark}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.35"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <!-- the original menu blips, inherited by every button built on this style -->
+        <Style.Triggers>
+            <EventTrigger RoutedEvent="Button.MouseEnter">
+                <EventTrigger.Actions>
+                    <SoundPlayerAction Source="menu_select.wav"/>
+                </EventTrigger.Actions>
+            </EventTrigger>
+            <EventTrigger RoutedEvent="Button.Click">
+                <EventTrigger.Actions>
+                    <SoundPlayerAction Source="menu_click.wav"/>
+                </EventTrigger.Actions>
+            </EventTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Outline button: transparent until hovered, then accent. -->
+    <Style x:Key="Btn.Ghost" TargetType="Button" BasedOn="{StaticResource Btn.Primary}">
+        <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root" Background="Transparent">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="lift"/>
+                        </Grid.RenderTransform>
+                        <Path x:Name="shape" Fill="#0DFFFFFF"
+                              Stroke="#80FFFFFF" StrokeThickness="1.5">
+                            <Path.Data>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="10;TL,BR;0.75">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Path.Data>
+                        </Path>
+                        <ContentPresenter x:Name="cp" Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <EventTrigger RoutedEvent="MouseEnter">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="lift" Storyboard.TargetProperty="Y"
+                                                     To="-3" Duration="0:0:0.18"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="MouseLeave">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="lift" Storyboard.TargetProperty="Y"
+                                                     To="0" Duration="0:0:0.18"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="shape" Property="Stroke" Value="{StaticResource Br.Accent}"/>
+                            <Setter TargetName="shape" Property="Fill" Value="{StaticResource Br.Wash}"/>
+                            <Setter TargetName="cp" Property="TextElement.Foreground" Value="{StaticResource Br.Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="shape" Property="Fill" Value="#33FF8C00"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.35"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Menu entry: index number, label, and a rule that fills on hover. -->
+    <Style x:Key="Btn.Menu" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root" Background="Transparent" Height="54">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="slide"/>
+                        </Grid.RenderTransform>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <Rectangle x:Name="bar" Grid.ColumnSpan="3" Fill="{StaticResource Br.Wash}" Opacity="0"/>
+
+                        <!-- accent tick on the left edge -->
+                        <Rectangle x:Name="tick" Grid.Column="0" Width="3" Height="0"
+                                   Fill="{StaticResource Br.Accent}" HorizontalAlignment="Left"/>
+
+                        <TextBlock x:Name="idx" Grid.Column="0" Text="{TemplateBinding Tag}"
+                                   Style="{StaticResource Txt.Tag}" FontSize="11" Opacity="0.55"
+                                   VerticalAlignment="Center" Margin="18,0,14,0"/>
+
+                        <ContentPresenter Grid.Column="1" VerticalAlignment="Center"
+                                          HorizontalAlignment="Left"/>
+
+                        <Path x:Name="arrow" Grid.Column="2" Data="M0,0 L7,7 L0,14" Stroke="{StaticResource Br.Accent}"
+                              StrokeThickness="2" VerticalAlignment="Center" Margin="0,0,20,0" Opacity="0"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <EventTrigger RoutedEvent="MouseEnter">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="slide" Storyboard.TargetProperty="X"
+                                                     To="10" Duration="0:0:0.2"/>
+                                    <DoubleAnimation Storyboard.TargetName="bar" Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0.2"/>
+                                    <DoubleAnimation Storyboard.TargetName="tick" Storyboard.TargetProperty="Height"
+                                                     To="54" Duration="0:0:0.2"/>
+                                    <DoubleAnimation Storyboard.TargetName="arrow" Storyboard.TargetProperty="Opacity"
+                                                     To="1" Duration="0:0:0.2"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <EventTrigger RoutedEvent="MouseLeave">
+                            <BeginStoryboard>
+                                <Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="slide" Storyboard.TargetProperty="X"
+                                                     To="0" Duration="0:0:0.2"/>
+                                    <DoubleAnimation Storyboard.TargetName="bar" Storyboard.TargetProperty="Opacity"
+                                                     To="0" Duration="0:0:0.2"/>
+                                    <DoubleAnimation Storyboard.TargetName="tick" Storyboard.TargetProperty="Height"
+                                                     To="0" Duration="0:0:0.2"/>
+                                    <DoubleAnimation Storyboard.TargetName="arrow" Storyboard.TargetProperty="Opacity"
+                                                     To="0" Duration="0:0:0.2"/>
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="idx" Property="Opacity" Value="1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <EventTrigger RoutedEvent="Button.MouseEnter">
+                <EventTrigger.Actions>
+                    <SoundPlayerAction Source="menu_select.wav"/>
+                </EventTrigger.Actions>
+            </EventTrigger>
+            <EventTrigger RoutedEvent="Button.Click">
+                <EventTrigger.Actions>
+                    <SoundPlayerAction Source="menu_click.wav"/>
+                </EventTrigger.Actions>
+            </EventTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Small square icon button (close, delete). -->
+    <Style x:Key="Btn.Icon" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="34"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Muted}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="root" Background="Transparent">
+                        <Path x:Name="shape" Fill="#0DFFFFFF" Stroke="#59FFFFFF" StrokeThickness="1">
+                            <Path.Data>
+                                <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="8;TL,BR;0.5">
+                                    <Binding ElementName="root" Path="ActualWidth"/>
+                                    <Binding ElementName="root" Path="ActualHeight"/>
+                                </MultiBinding>
+                            </Path.Data>
+                        </Path>
+                        <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="shape" Property="Stroke" Value="{StaticResource Br.Bad}"/>
+                            <Setter TargetName="shape" Property="Fill" Value="#26FF3B30"/>
+                            <Setter TargetName="cp" Property="TextElement.Foreground" Value="{StaticResource Br.Bad}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Inputs -->
+
+    <Style x:Key="Fool.TextBox" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Body}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
+        <Setter Property="CaretBrush" Value="{StaticResource Br.Accent}"/>
+        <Setter Property="SelectionBrush" Value="{StaticResource Br.Accent}"/>
+        <Setter Property="Padding" Value="12,8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid x:Name="root">
+                        <Rectangle Fill="#B3000000" Stroke="{StaticResource Br.Line}" StrokeThickness="1"/>
+                        <Rectangle x:Name="underline" Height="2" VerticalAlignment="Bottom"
+                                   Fill="{StaticResource Br.Accent}" Opacity="0.35"/>
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="underline" Property="Opacity" Value="1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Fool.Slider" TargetType="Slider">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid VerticalAlignment="Center" Height="26">
+                        <Rectangle Height="3" Fill="#26FFFFFF" VerticalAlignment="Center"/>
+                        <Track x:Name="PART_Track">
+                            <!-- the decrease button IS the filled part of the track -->
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Grid Background="Transparent">
+                                                <Rectangle Fill="{StaticResource Br.AccentFill}" Height="3"
+                                                           VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Grid Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="14" Height="20">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Background="Transparent">
+                                                <Path Data="M7,0 L14,5 L14,15 L7,20 L0,15 L0,5 Z"
+                                                      Fill="{StaticResource Br.Accent}"
+                                                      Stretch="Fill"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Fool.Check" TargetType="CheckBox">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Muted}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Grid Width="20" Height="20" VerticalAlignment="Center">
+                            <Rectangle x:Name="box" Stroke="{StaticResource Br.LineHot}" StrokeThickness="1.5"
+                                       Fill="#33000000"/>
+                            <Path x:Name="tick" Data="M3,10 L8,15 L17,4" Stroke="{StaticResource Br.Accent}"
+                                  StrokeThickness="2.5" Opacity="0"/>
+                        </Grid>
+                        <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="tick" Property="Opacity" Value="1"/>
+                            <Setter TargetName="box" Property="Fill" Value="{StaticResource Br.Wash}"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="box" Property="Stroke" Value="{StaticResource Br.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Difficulty selector: diamond marker, matches .decor-dot on the site. -->
+    <Style x:Key="Fool.Radio" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Dim}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent" Margin="0,0,26,0">
+                        <Grid Width="16" Height="16" VerticalAlignment="Center">
+                            <Path x:Name="ring" Data="M8,0 L16,8 L8,16 L0,8 Z"
+                                  Stroke="{StaticResource Br.LineHot}" StrokeThickness="1.5" Fill="Transparent"/>
+                            <Path x:Name="dot" Data="M8,3.5 L12.5,8 L8,12.5 L3.5,8 Z"
+                                  Fill="{StaticResource Br.Accent}" Opacity="0"/>
+                        </Grid>
+                        <ContentPresenter x:Name="cp" Margin="10,0,0,0" VerticalAlignment="Center"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="dot" Property="Opacity" Value="1"/>
+                            <Setter TargetName="ring" Property="Stroke" Value="{StaticResource Br.Accent}"/>
+                            <Setter TargetName="cp" Property="TextElement.Foreground" Value="{StaticResource Br.Fg}"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ring" Property="Stroke" Value="{StaticResource Br.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Lists -->
+
+    <!-- implicit: every scrollbar in the app picks this up -->
+    <Style TargetType="ScrollBar">
+        <Setter Property="Width" Value="8"/>
+        <Setter Property="Background" Value="#33000000"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Rectangle Fill="{StaticResource Br.Accent}" Opacity="0.75" Margin="2,0"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Fool.ListItem" TargetType="ListBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Sub}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource Br.Muted}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid x:Name="root" Background="Transparent" Height="40" Margin="0,1">
+                        <Rectangle x:Name="fill" Fill="#0DFFFFFF"/>
+                        <Rectangle x:Name="tick" Width="3" HorizontalAlignment="Left"
+                                   Fill="{StaticResource Br.Accent}" Opacity="0"/>
+                        <ContentPresenter x:Name="cp" VerticalAlignment="Center" Margin="18,0"
+                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="fill" Property="Fill" Value="#14FF8C00"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="fill" Property="Fill" Value="{StaticResource Br.Wash}"/>
+                            <Setter TargetName="tick" Property="Opacity" Value="1"/>
+                            <Setter TargetName="cp" Property="TextElement.Foreground" Value="{StaticResource Br.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Fool.ListBox" TargetType="ListBox">
+        <Setter Property="Background" Value="#66000000"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Br.Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Fool.ListItem}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    </Style>
+
+    <!-- Decorative -->
+
+    <!-- line / TEXT / line header used across the site's sections -->
+    <Style x:Key="Deco.TagLine" TargetType="Rectangle">
+        <Setter Property="Height" Value="2"/>
+        <Setter Property="Width" Value="42"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Fill">
+            <Setter.Value>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#00FF8C00" Offset="0"/>
+                    <GradientStop Color="{StaticResource Clr.Accent}" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Deco.TagLineR" TargetType="Rectangle" BasedOn="{StaticResource Deco.TagLine}">
+        <Setter Property="Fill">
+            <Setter.Value>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="{StaticResource Clr.Accent}" Offset="0"/>
+                    <GradientStop Color="#00FF8C00" Offset="1"/>
+                </LinearGradientBrush>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

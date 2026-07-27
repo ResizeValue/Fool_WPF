@@ -15,6 +15,14 @@
     <Content Include="Sounds\**\*.mp3" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Orbitron / Rajdhani / Exo 2 are bundled so the interface matches the reference design
+       on machines that do not have them installed. All three are SIL OFL 1.1; the licences
+       ship alongside in Fonts\. -->
+  <ItemGroup>
+    <Resource Include="Fonts\*.ttf" />
+    <Content Include="Fonts\OFL-*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Remove="Back.png" />
     <None Remove="card_InHand.wav" />
