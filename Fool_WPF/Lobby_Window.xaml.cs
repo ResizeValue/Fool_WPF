@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Fool_WPF.Net;
 
 namespace Fool_WPF
@@ -108,6 +109,7 @@ namespace Fool_WPF
 
             string shown = m.PublicAddress;
             addrTb.Text = String.IsNullOrEmpty(shown) ? "unavailable" : shown;
+            copyBtn.IsEnabled = !String.IsNullOrEmpty(shown);
 
             switch (m.Status)
             {
@@ -240,6 +242,45 @@ namespace Fool_WPF
             host.Update_Setup(setup);
             host.Broadcast_Start();
             Ready?.Invoke(setup, host, null);
+        }
+
+        /// <summary>
+        /// Put "address:port" on the clipboard, ready to paste to whoever is joining. The port
+        /// goes with it because the join box accepts host:port, so the other player can paste
+        /// the whole thing without knowing what a port is.
+        /// </summary>
+        void Copy_Pressed(object sender, RoutedEventArgs e)
+        {
+            if (host?.Mapper == null) return;
+            string address = host.Mapper.PublicAddress;
+            if (String.IsNullOrEmpty(address)) return;
+
+            string full = address + ":" + host.Mapper.Port;
+
+            // The clipboard is shared with every other process, so opening it can genuinely
+            // fail. Retry briefly rather than throwing in the player's face.
+            bool copied = false;
+            for (int attempt = 0; attempt < 5 && !copied; attempt++)
+            {
+                try
+                {
+                    Clipboard.SetDataObject(full, true);
+                    copied = true;
+                }
+                catch (System.Runtime.InteropServices.COMException)
+                {
+                    System.Threading.Thread.Sleep(60);
+                }
+            }
+
+            copyTb.Text = copied ? "COPIED" : "BUSY";
+            Status(copied
+                ? "Copied " + full + " — send that to whoever is joining."
+                : "Something else is holding the clipboard. Try again.");
+
+            DispatcherTimer back = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
+            back.Tick += (s, ev) => { back.Stop(); copyTb.Text = "COPY"; };
+            back.Start();
         }
 
         void close_Pressed(object sender, RoutedEventArgs e)
