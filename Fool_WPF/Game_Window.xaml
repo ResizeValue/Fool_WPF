@@ -110,8 +110,12 @@
         <Rectangle Fill="{StaticResource Br.Vignette}"/>
 
         <!-- HUD -->
-        <Border VerticalAlignment="Bottom" Panel.ZIndex="10000" Background="#D9000000" Height="42">
+        <Border Name="hudBar" VerticalAlignment="Bottom" Panel.ZIndex="10000" Background="#D9000000"
+                Height="42">
             <Grid Margin="34,0">
+                <Grid.LayoutTransform>
+                    <ScaleTransform x:Name="hudScale"/>
+                </Grid.LayoutTransform>
                 <Rectangle Height="1" VerticalAlignment="Top" Fill="#33FF8C00"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock Text="DECK" Style="{StaticResource Txt.Tag}" Opacity="0.5" VerticalAlignment="Center"/>
@@ -141,25 +145,34 @@
                     BorderBrush="#40FF8C00" BorderThickness="0,0,2,2"/>
         </Grid>
 
-        <!-- Playfield -->
-        <Grid Margin="0,0,0,42">
+        <!-- Playfield.
+             Everything that positions cards lives on a fixed-size stage inside a Viewbox, so
+             layout maths never depends on the window. That kills three bugs at once: cards no
+             longer shrink to nothing on a large display, seats cannot drift into the deck
+             slots at one size and not another, and the hand cannot be laid out against a stale
+             width after a fullscreen toggle. The backdrop and HUD stay outside and fill the
+             window, so the letterboxing is invisible. -->
+        <!-- 1900x880 is about 2.16:1 - wide enough that an ultrawide barely letterboxes, while
+             a 16:9 display is only mildly width-constrained. -->
+        <Viewbox Name="stageBox" Stretch="Uniform" Margin="0,0,0,42">
+        <Grid Name="stage" Width="1900" Height="880">
             <Grid.RowDefinitions>
                 <RowDefinition Height="176"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="196"/>
+                <RowDefinition Height="212"/>
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="196"/>
+                <ColumnDefinition Width="260"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="196"/>
+                <ColumnDefinition Width="260"/>
             </Grid.ColumnDefinitions>
 
             <!-- Opponent seats -->
             <Canvas Name="SeatT" Grid.Row="0" Grid.Column="1" Height="170" VerticalAlignment="Top"/>
-            <Canvas Name="SeatL" Grid.Row="1" Grid.Column="0" Width="150" HorizontalAlignment="Right"
-                    VerticalAlignment="Top" Height="300" Margin="0,10,4,0"/>
-            <Canvas Name="SeatR" Grid.Row="1" Grid.Column="2" Width="150" HorizontalAlignment="Left"
-                    VerticalAlignment="Top" Height="300" Margin="4,10,0,0"/>
+            <Canvas Name="SeatL" Grid.Row="1" Grid.Column="0" Width="176" HorizontalAlignment="Center"
+                    VerticalAlignment="Top" Height="250" Margin="0,6,0,0"/>
+            <Canvas Name="SeatR" Grid.Row="1" Grid.Column="2" Width="176" HorizontalAlignment="Center"
+                    VerticalAlignment="Top" Height="250" Margin="0,6,0,0"/>
 
             <!-- Seat nameplates -->
             <Border Name="TagT" Grid.Row="0" Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Center"
@@ -215,24 +228,31 @@
             </Grid>
 
             <!-- Deck / trump / discard -->
+            <!-- Trump and deck sit side by side: stacked, they ran into the seat above. -->
             <StackPanel Grid.Row="1" Grid.Column="2" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                        Margin="0,0,0,14" Panel.ZIndex="600">
-                <TextBlock Text="T R U M P" Style="{StaticResource SlotTag}" Margin="0,0,0,6"/>
-                <Grid Width="92" Height="138">
-                    <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
-                    <Image Name="TrumpImg" Stretch="Fill"/>
-                </Grid>
-                <Grid Width="92" Height="138" Margin="0,10,0,0">
-                    <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
-                    <Image Name="deckImg" Stretch="Fill" Source="/Resources/Back.png"/>
-                </Grid>
-                <TextBlock Text="D E C K" Style="{StaticResource SlotTag}" Margin="0,6,0,0"/>
+                        Margin="0,0,0,16" Panel.ZIndex="600">
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Text="T R U M P" Style="{StaticResource SlotTag}" Margin="0,0,0,5"/>
+                        <Grid Width="84" Height="126">
+                            <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
+                            <Image Name="TrumpImg" Stretch="Fill"/>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="D E C K" Style="{StaticResource SlotTag}" Margin="0,0,0,5"/>
+                        <Grid Width="84" Height="126">
+                            <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
+                            <Image Name="deckImg" Stretch="Fill" Source="/Resources/Back.png"/>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Row="1" Grid.Column="0" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                        Margin="0,0,0,20">
-                <TextBlock Text="D I S C A R D" Style="{StaticResource SlotTag}" Margin="0,0,0,6"/>
-                <Grid Width="92" Height="138">
+                        Margin="0,0,0,16" Panel.ZIndex="600">
+                <TextBlock Text="D I S C A R D" Style="{StaticResource SlotTag}" Margin="0,0,0,5"/>
+                <Grid Width="84" Height="126">
                     <Rectangle Stroke="#40FF8C00" StrokeThickness="1" StrokeDashArray="3 3"/>
                     <Image Name="hang_Img" Stretch="Fill" Source="/Resources/Back.png" Visibility="Hidden"/>
                 </Grid>
@@ -240,21 +260,22 @@
 
             <!-- Player hand -->
             <Canvas Name="HandField" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Bottom"
-                    Height="196"/>
-        </Grid>
+                    Height="212"/>
 
-        <!-- Action button. Parked right so it never sits on top of the fanned hand. -->
-        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    Margin="0,0,64,74" Panel.ZIndex="6000">
-            <Button Name="actBtn" Style="{StaticResource Btn.Primary}" Click="Act_Clicked" Padding="30,13"
-                    MinWidth="210">
+            <!-- Action button, inside the stage so it scales with everything else -->
+            <Button Name="actBtn" Grid.Row="2" Grid.Column="2" Style="{StaticResource Btn.Primary}"
+                    Click="Act_Clicked" Padding="24,12" MinWidth="200" VerticalAlignment="Center"
+                    HorizontalAlignment="Center" Panel.ZIndex="6000">
                 <TextBlock Name="endBnt_tb" Text="" TextAlignment="Center"/>
             </Button>
-        </StackPanel>
 
-        <!-- Flight layer and effects layer -->
-        <Canvas Name="SystemField" Panel.ZIndex="3000" IsHitTestVisible="False"/>
-        <Canvas Name="FxField" Panel.ZIndex="3500" IsHitTestVisible="False"/>
+            <!-- Flight and effect layers live on the stage so their coordinates match the cards -->
+            <Canvas Name="SystemField" Grid.RowSpan="3" Grid.ColumnSpan="3" Panel.ZIndex="3000"
+                    IsHitTestVisible="False"/>
+            <Canvas Name="FxField" Grid.RowSpan="3" Grid.ColumnSpan="3" Panel.ZIndex="3500"
+                    IsHitTestVisible="False"/>
+        </Grid>
+        </Viewbox>
 
         <!-- MENU: a labelled tab that is actually visible, not an invisible hover strip -->
         <Grid Name="menu_Grid" HorizontalAlignment="Left" VerticalAlignment="Stretch" Panel.ZIndex="5000"
@@ -264,7 +285,11 @@
 
             <!-- the tab itself -->
             <Border Name="menuTab" HorizontalAlignment="Left" VerticalAlignment="Center" Width="34" Height="164"
-                    Background="#E6000000" BorderBrush="{StaticResource Br.Accent}" BorderThickness="0,1,1,1">
+                    Background="#E6000000" BorderBrush="{StaticResource Br.Accent}" BorderThickness="0,1,1,1"
+                    RenderTransformOrigin="0,0.5">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="tabScale"/>
+                </Border.RenderTransform>
                 <Grid>
                     <Rectangle Width="3" HorizontalAlignment="Left" Fill="{StaticResource Br.AccentFill}"/>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">

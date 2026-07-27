@@ -88,6 +88,26 @@ namespace Fool_WPF
         {
             bord.BorderBrush = brush;
         }
+
+        /// <summary>
+        /// Drop every running or held animation and per-card effect on the border.
+        ///
+        /// The hand hover storyboard animates Width, Height, BorderThickness and ZIndex and
+        /// holds the final value. Animated values outrank both style setters and local values,
+        /// so a card that left the hand mid-hover kept its enlarged size and glow on the table
+        /// and covered whatever beat it. Assigning a new Style is not enough - the animations
+        /// have to be cleared explicitly.
+        /// </summary>
+        public void Reset_Visual()
+        {
+            bord.BeginAnimation(FrameworkElement.WidthProperty, null);
+            bord.BeginAnimation(FrameworkElement.HeightProperty, null);
+            bord.BeginAnimation(Border.BorderThicknessProperty, null);
+            bord.BeginAnimation(Panel.ZIndexProperty, null);
+            bord.BeginAnimation(UIElement.OpacityProperty, null);
+            bord.Effect = null;
+            bord.Opacity = 1;
+        }
         private void Bord_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
         {
             Play_BackAnimation();

@@ -55,6 +55,7 @@ namespace Fool_WPF
             setup = config ?? new Game_Setup();
             ai = new Fool_Ai(setup.Level, rng);
             Loaded += (s, e) => Start_New();
+            SizeChanged += Scale_Chrome;
             MusicP_Init();
         }
 
@@ -62,7 +63,22 @@ namespace Fool_WPF
         {
             InitializeComponent();
             Loaded += (s, e) => Load_Game(fileName);
+            SizeChanged += Scale_Chrome;
             MusicP_Init();
+        }
+
+        /// <summary>
+        /// The board scales with the Viewbox, but the HUD strip and menu tab sit outside it so
+        /// they can span the window. Scale them by hand to match, or they read as postage stamps
+        /// on a large display.
+        /// </summary>
+        void Scale_Chrome(object sender, SizeChangedEventArgs e)
+        {
+            double k = Math.Max(0.85, Math.Min(2.2, ActualHeight / 880.0));
+            hudScale.ScaleX = hudScale.ScaleY = k;
+            tabScale.ScaleX = tabScale.ScaleY = k;
+            hudBar.Height = 42 * k;
+            stageBox.Margin = new Thickness(0, 0, 0, 42 * k);
         }
 
         // ================= setup =================
@@ -272,12 +288,16 @@ namespace Fool_WPF
             {
                 Card c = p.Hand[i];
 
+                c.Reset_Visual();
+
                 if (p.IsHuman)
                 {
                     c.Show_Image();
                     c.Use = true;
-                    c.Style = (Style)FindResource(
-                        selected.Contains(c) ? "BorderStyleChoose" : "BorderStyleHand");
+                    bool picked = selected.Contains(c);
+                    c.Style = (Style)FindResource(picked ? "BorderStyleChoose" : "BorderStyleHand");
+                    c.Bord.Width = picked ? 112 : CardW;
+                    c.Bord.Height = picked ? 168 : CardH;
                 }
                 else
                 {
@@ -304,12 +324,14 @@ namespace Fool_WPF
                 }
                 else if (p.IsHuman)
                 {
-                    // Keep the fan clear of the action button parked on the right.
-                    double avail = Math.Max(fieldW - 430, 460);
-                    double step = Math.Min(88, (avail - w) / Math.Max(1, p.Hand.Count - 1));
+                    // Centre in the space left of the action button, which occupies the last
+                    // stage column. fieldW is the fixed stage width, so this cannot go stale.
+                    const double ActionCol = 230;
+                    double avail = fieldW - ActionCol - 60;
+                    double step = Math.Min(92, (avail - w) / Math.Max(1, p.Hand.Count - 1));
                     double total = w + step * (p.Hand.Count - 1);
-                    x = (fieldW - 300) / 2 - total / 2 + step * i;
-                    y = 34 + bow * bow * 26;
+                    x = (fieldW - ActionCol) / 2 - total / 2 + step * i;
+                    y = 40 + bow * bow * 26;
                     tilt = bow * 5;
                 }
                 else
@@ -404,7 +426,13 @@ namespace Fool_WPF
 
         void Place(Card c, double x, double y, double angle, int z)
         {
+            // A card arriving from a hovered hand still carries held size/glow animations that
+            // would outrank the table style, leaving it oversized and lit on top of whatever
+            // beat it. Clear them before restyling.
+            c.Reset_Visual();
             c.Style = (Style)FindResource("BorderStandartStyle");
+            c.Bord.Width = CardW;
+            c.Bord.Height = CardH;
             c.Bord.RenderTransformOrigin = new Point(0.5, 0.5);
             c.Bord.RenderTransform = new RotateTransform(angle);
             Panel.SetZIndex(c.Bord, z);
