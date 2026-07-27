@@ -1,0 +1,204 @@
+<UserControl x:Class="Fool_WPF.Setup_Window"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Fool_WPF"
+             mc:Ignorable="d"
+             d:DesignHeight="900" d:DesignWidth="1400">
+    <UserControl.Resources>
+        <!-- Big selectable tile used for every choice on this panel -->
+        <Style x:Key="Choice" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid x:Name="root" Background="Transparent" Width="128" Height="96">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="lift"/>
+                            </Grid.RenderTransform>
+                            <Path x:Name="shape" Fill="#0DFFFFFF" Stroke="#3DFFFFFF" StrokeThickness="1.5">
+                                <Path.Data>
+                                    <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="14;TL,BR;0.75">
+                                        <Binding ElementName="root" Path="ActualWidth"/>
+                                        <Binding ElementName="root" Path="ActualHeight"/>
+                                    </MultiBinding>
+                                </Path.Data>
+                            </Path>
+                            <ContentPresenter x:Name="cp" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Path x:Name="mark" Data="M0,5 L4,9 L11,1" Stroke="{StaticResource Br.Accent}"
+                                  StrokeThickness="2.5" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                  Margin="0,10,12,0" Opacity="0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <EventTrigger RoutedEvent="MouseEnter">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="lift" Storyboard.TargetProperty="Y"
+                                                         To="-4" Duration="0:0:0.18">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                            <EventTrigger RoutedEvent="MouseLeave">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="lift" Storyboard.TargetProperty="Y"
+                                                         To="0" Duration="0:0:0.18"/>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="shape" Property="Stroke" Value="{StaticResource Br.LineHot}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="shape" Property="Stroke" Value="{StaticResource Br.Accent}"/>
+                                <Setter TargetName="shape" Property="Fill" Value="{StaticResource Br.Wash}"/>
+                                <Setter TargetName="mark" Property="Opacity" Value="1"/>
+                                <Setter TargetName="root" Property="Effect">
+                                    <Setter.Value>
+                                        <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="24"
+                                                          ShadowDepth="0" Opacity="0.55"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TileBig" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Head}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="26"/>
+            <Setter Property="Foreground" Value="{StaticResource Br.Fg}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="TileSub" TargetType="TextBlock" BasedOn="{StaticResource Txt.Tag}">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Rectangle Fill="{StaticResource Br.Scrim}"/>
+
+        <ContentControl Style="{StaticResource Panel.Chamfer}" Width="720" Height="790"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" Padding="46,36">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <Rectangle Style="{StaticResource Deco.TagLine}" Width="28"/>
+                            <TextBlock Text="M A T C H   S E T U P" Style="{StaticResource Txt.Tag}" Margin="12,0"/>
+                        </StackPanel>
+                        <Button Name="Close_Btn" Content="X" Style="{StaticResource Btn.Icon}"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Click="close_Pressed"/>
+                    </Grid>
+                    <TextBlock Text="NEW GAME" Style="{StaticResource Txt.H1}" Margin="0,6,0,0"/>
+                    <Rectangle Height="1" Fill="#33FF8C00" Margin="0,18,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,22,0,0">
+
+                    <TextBlock Text="DECK" Style="{StaticResource Txt.Tag}" Opacity="0.55"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <RadioButton Name="deck36" Style="{StaticResource Choice}" GroupName="deck" IsChecked="True"
+                                     Checked="Deck_Changed">
+                            <StackPanel>
+                                <TextBlock Text="36" Style="{StaticResource TileBig}"/>
+                                <TextBlock Text="6 — ACE" Style="{StaticResource TileSub}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Name="deck54" Style="{StaticResource Choice}" GroupName="deck"
+                                     Checked="Deck_Changed">
+                            <StackPanel>
+                                <TextBlock Text="54" Style="{StaticResource TileBig}"/>
+                                <TextBlock Text="2 — ACE + JOKERS" Style="{StaticResource TileSub}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <TextBlock Name="deckNote" Style="{StaticResource Txt.Body}" FontSize="12" Opacity="0.5"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" Width="250" Margin="16,0,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Text="PLAYERS" Style="{StaticResource Txt.Tag}" Opacity="0.55" Margin="0,26,0,0"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <RadioButton Name="p2" Style="{StaticResource Choice}" GroupName="players" IsChecked="True"
+                                     Checked="Players_Changed">
+                            <StackPanel>
+                                <TextBlock Text="2" Style="{StaticResource TileBig}"/>
+                                <TextBlock Text="DUEL" Style="{StaticResource TileSub}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Name="p3" Style="{StaticResource Choice}" GroupName="players"
+                                     Checked="Players_Changed">
+                            <StackPanel>
+                                <TextBlock Text="3" Style="{StaticResource TileBig}"/>
+                                <TextBlock Text="+2 BOTS" Style="{StaticResource TileSub}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Name="p4" Style="{StaticResource Choice}" GroupName="players"
+                                     Checked="Players_Changed">
+                            <StackPanel>
+                                <TextBlock Text="4" Style="{StaticResource TileBig}"/>
+                                <TextBlock Text="+3 BOTS" Style="{StaticResource TileSub}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <TextBlock Name="playerNote" Style="{StaticResource Txt.Body}" FontSize="12" Opacity="0.5"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" Width="120" Margin="16,0,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Text="DIFFICULTY" Style="{StaticResource Txt.Tag}" Opacity="0.55" Margin="0,26,0,0"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <RadioButton Name="dEasy" Style="{StaticResource Choice}" GroupName="diff" Width="118"
+                                     Checked="Diff_Changed">
+                            <TextBlock Text="EASY" Style="{StaticResource TileBig}" FontSize="19"/>
+                        </RadioButton>
+                        <RadioButton Name="dMedium" Style="{StaticResource Choice}" GroupName="diff" IsChecked="True"
+                                     Checked="Diff_Changed">
+                            <TextBlock Text="MEDIUM" Style="{StaticResource TileBig}" FontSize="19"/>
+                        </RadioButton>
+                        <RadioButton Name="dHard" Style="{StaticResource Choice}" GroupName="diff"
+                                     Checked="Diff_Changed">
+                            <TextBlock Text="HARD" Style="{StaticResource TileBig}" FontSize="19"/>
+                        </RadioButton>
+                        <RadioButton Name="dVeryHard" Style="{StaticResource Choice}" GroupName="diff" Margin="0"
+                                     Checked="Diff_Changed">
+                            <TextBlock Text="VERY&#10;HARD" Style="{StaticResource TileBig}" FontSize="17"
+                                       TextAlignment="Center" LineHeight="19"/>
+                        </RadioButton>
+                    </StackPanel>
+
+                    <Border Margin="0,14,0,0" Padding="14,10" Background="#26000000"
+                            BorderBrush="#26FF8C00" BorderThickness="1">
+                        <TextBlock Name="diffNote" Style="{StaticResource Txt.Body}" FontSize="13"
+                                   TextWrapping="Wrap" Opacity="0.75"/>
+                    </Border>
+                </StackPanel>
+
+                <Grid Grid.Row="2">
+                    <Rectangle Height="1" Fill="#33FF8C00" VerticalAlignment="Top"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+                        <Button Content="CANCEL" Style="{StaticResource Btn.Ghost}" Click="close_Pressed"
+                                Margin="0,0,12,0"/>
+                        <Button Name="Start_Btn" Content="DEAL" Style="{StaticResource Btn.Primary}"
+                                Click="start_Pressed" Padding="42,11"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </ContentControl>
+    </Grid>
+</UserControl>

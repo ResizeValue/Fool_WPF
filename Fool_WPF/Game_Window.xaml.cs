@@ -1,927 +1,845 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 using System.Windows.Threading;
-using System.Xml;
 
 namespace Fool_WPF
 {
     /// <summary>
     /// Логика взаимодействия для Game_Window.xaml
+    ///
+    /// Rewritten for 2-4 seats. The original kept two hands and drove the whole turn out of
+    /// animation Completed callbacks, which made anything beyond a duel impossible. State now
+    /// lives in a list of players and an explicit phase; animations are cosmetic only.
     /// </summary>
     public partial class Game_Window : UserControl
     {
-        const double Card_Height = 150; // matches Card.SetStandartSettings and the BorderStyleHand style
+        enum Phase { Dealing, Attack, Defend, Resolving, Over }
 
-        MediaPlayer music = new MediaPlayer();
-        Settings set = new Settings();
+        const double CardW = 100, CardH = 150;
+        const int MaxAttacks = 6;
 
-        List<Card> deck;
-        List<Card> hand;
-        List<Card> Enem_hand;
-        List<Card> temp_enemyHand;
-        List<Card> hang;
+        readonly MediaPlayer music = new MediaPlayer();
+        readonly Settings set = new Settings();
+        readonly Random rng = new Random();
 
-        List<Card> table;
-        List<Card> temp_table;
+        Game_Setup setup = new Game_Setup();
+        Fool_Ai ai;
 
-        Card Trump;
-        List<Card> curCards;
+        List<Player> players = new List<Player>();
+        List<Card> deck = new List<Card>();
+        List<Card> discard = new List<Card>();
+        List<Attack> table = new List<Attack>();
+
+        Card trumpCard;
         int trump;
-        int activeCards = 0;
-        int cnt = 0;
-        int curTurn = 1;
-        int score = 0;
+        bool trumpTaken;          // trump card has been drawn into a hand
 
-        bool player;
-        bool showDeck = true;
-        bool showTrump = true;
-        bool throwsUp = false;
-        bool first_Turn = true;
-        bool choose = false;
-        bool take = false;
-        bool turn = true;
-        bool tempturn = true;
-        public Game_Window() // new game constructor
+        int attackerSeat, defenderSeat;
+        Phase phase = Phase.Dealing;
+
+        readonly List<Card> selected = new List<Card>();
+        int score, turnNo = 1;
+        bool humanTook;           // defender chose to pick the table up
+
+        public Game_Window() : this(new Game_Setup()) { }
+
+        internal Game_Window(Game_Setup config)
         {
             InitializeComponent();
-            init_Start();
+            setup = config ?? new Game_Setup();
+            ai = new Fool_Ai(setup.Level, rng);
+            Loaded += (s, e) => Start_New();
             MusicP_Init();
-            Start_Animation();
         }
-        public Game_Window(string fileName) // load constructor
+
+        public Game_Window(string fileName)
         {
             InitializeComponent();
-            Load_Game(fileName);
-            MusicP_Init();
-            GameContinue();
-        }
-        private void MusicP_Init() // music player
-        {
-            music.Open(new Uri(Game_Paths.Sound("MM_music.mp3")));
-            music.Volume = set.Music / 100;
-            music.Position = new TimeSpan(0, 0, 0);
-            music.MediaEnded += Music_MediaEnded;
-            music.Play();
-        }
-        private void Music_MediaEnded(object sender, EventArgs e)
-        {
+            Loaded += (s, e) => Load_Game(fileName);
             MusicP_Init();
         }
-        private void init_Start() // initialization of lists
-        {
-            deck = new List<Card>();
-            hang = new List<Card>();
-            hand = new List<Card>();
-            table = new List<Card>();
-            Enem_hand = new List<Card>();
-            temp_enemyHand = new List<Card>();
-            temp_table = new List<Card>();
-            curCards = new List<Card>();
-            endBnt_tb.Text = "Waiting...";
-            init_Deck();
-        }
-        private int End_Game() // end of game handler
-        {
-            if (deck.Count == 0 && hand.Count == 0 && Enem_hand.Count == 0) // draw
-                return 3;
-            else if (deck.Count == 0 && Enem_hand.Count == 0) // loss
-                return 2;
-            else if (deck.Count == 0 && hand.Count == 0) // win
-                return 1;
 
-            return 0;
-        }
-        private void GameContinue() // game continue after load
+        // ================= setup =================
+
+        void Start_New()
         {
-            hand.Sort();
-            foreach (var item in hand)
+            modeTag.Text = setup.DeckSize + " CARDS  ·  " + setup.PlayerCount + "P  ·  "
+                         + Game_Setup.Name(setup.Level);
+
+            Build_Players();
+            Build_Deck();
+            Seat_Layout();
+
+            attackerSeat = 0;
+            defenderSeat = Next_Seat(0);
+
+            Deal_To_Six(() =>
             {
-                item.Card_Select += MainWindow_Card_Select;
-                item.Style = FindResource("BorderStyleHand") as Style;
-                item.Use = true;
-            }
-            foreach (var item in Enem_hand)
+                turnNo = 1;
+                Begin_Attack();
+            });
+        }
+
+        void Build_Players()
+        {
+            players.Clear();
+            players.Add(new Player(0, true, "YOU"));
+            string[] names = { "BOT-A", "BOT-B", "BOT-C" };
+            for (int i = 1; i < setup.PlayerCount; i++)
+                players.Add(new Player(i, false, names[i - 1]));
+        }
+
+        void Build_Deck()
+        {
+            deck.Clear();
+            discard.Clear();
+
+            for (int suit = 0; suit < Card_Suit.Count; suit++)
+                for (int rank = setup.LowestRank; rank <= Card_Rank.Ace; rank++)
+                    deck.Add(Make_Card(rank, suit));
+
+            if (setup.HasJokers)
             {
-                item.Card_Select += MainWindow_Card_Select;
-                item.set_BackImage();
+                deck.Add(Make_Card(Card_Rank.Joker, Card_Suit.Joker));
+                deck.Add(Make_Card(Card_Rank.Joker, Card_Suit.Joker));
             }
 
-            foreach (var item in table)
+            Shuffle(deck);
+
+            // Bottom card of the deck sets the trump and stays visible until it is drawn last.
+            trumpCard = deck.FirstOrDefault(c => c.Suit != Card_Suit.Joker) ?? deck[0];
+            deck.Remove(trumpCard);
+            deck.Add(trumpCard);                     // trump is always drawn last
+            trump = trumpCard.Suit;
+
+            TrumpImg.Source = trumpCard.Img.Source;
+            Card_Fx.Breathe(TrumpImg, Accent(), 0.3, 0.8);
+            Update_Counts();
+        }
+
+        Card Make_Card(int rank, int suit)
+        {
+            Image img = new Image { Source = Card_Images.Face(rank, suit) };
+            Card c = new Card(rank, suit, img);
+            c.Card_Select += Card_Clicked;
+            return c;
+        }
+
+        void Shuffle(List<Card> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
             {
-                Table.Children.Add(item.Bord);
-                item.Card_Select += MainWindow_Card_Select;
+                int j = rng.Next(i + 1);
+                Card t = list[i]; list[i] = list[j]; list[j] = t;
             }
-            foreach (var item in temp_table)
+        }
+
+        /// <summary>Assign each opponent a canvas and nameplate based on how many are playing.</summary>
+        void Seat_Layout()
+        {
+            players[0].Field = HandField;
+
+            Canvas[] fields;
+            Border[] tags;
+            switch (players.Count)
             {
-                if (!table.Contains(item))
+                case 3: fields = new[] { SeatL, SeatR }; tags = new[] { TagL, TagR }; break;
+                case 4: fields = new[] { SeatL, SeatT, SeatR }; tags = new[] { TagL, TagT, TagR }; break;
+                default: fields = new[] { SeatT }; tags = new[] { TagT }; break;
+            }
+
+            TagL.Visibility = TagT.Visibility = TagR.Visibility = Visibility.Collapsed;
+
+            for (int i = 1; i < players.Count; i++)
+            {
+                players[i].Field = fields[i - 1];
+                tags[i - 1].Visibility = Visibility.Visible;
+                Name_Of(tags[i - 1]).Text = players[i].Name;
+            }
+        }
+
+        TextBlock Name_Of(Border tag) =>
+            tag == TagL ? TagL_Name : tag == TagT ? TagT_Name : TagR_Name;
+        TextBlock Count_Of(Border tag) =>
+            tag == TagL ? TagL_Cnt : tag == TagT ? TagT_Cnt : TagR_Cnt;
+        System.Windows.Shapes.Path Dot_Of(Border tag) =>
+            tag == TagL ? TagL_Dot : tag == TagT ? TagT_Dot : TagR_Dot;
+
+        Border Tag_For(Player p)
+        {
+            if (p.Field == SeatL) return TagL;
+            if (p.Field == SeatT) return TagT;
+            if (p.Field == SeatR) return TagR;
+            return null;
+        }
+
+        static Color Accent() => Color.FromRgb(0xFF, 0x8C, 0x00);
+        static Color Ok() => Color.FromRgb(0x00, 0xFF, 0x66);
+        static Color Bad() => Color.FromRgb(0xFF, 0x3B, 0x30);
+        static Color Cyan() => Color.FromRgb(0x00, 0xE5, 0xFF);
+
+        // ================= dealing =================
+
+        int Next_Seat(int seat)
+        {
+            for (int step = 1; step <= players.Count; step++)
+            {
+                int s = (seat + step) % players.Count;
+                if (players[s].StillIn) return s;
+            }
+            return seat;
+        }
+
+        void Deal_To_Six(Action done)
+        {
+            phase = Phase.Dealing;
+            List<Player> order = Draw_Order();
+            int pending = 0;
+
+            foreach (Player p in order)
+            {
+                while (p.Hand.Count < 6 && deck.Count > 0)
                 {
-                    Panel.SetZIndex(item.Bord, 101);
-                    Table.Children.Add(item.Bord);
-                    item.Card_Select += MainWindow_Card_Select;
+                    Card c = deck[0];
+                    deck.RemoveAt(0);
+                    if (c == trumpCard) trumpTaken = true;
+                    p.Hand.Add(c);
+                    pending++;
                 }
             }
-            Print_Hand(hand, My_Hand, My_Hand.Height - Card_Height - 20);
-            Print_Hand(Enem_hand, Enemy_Hand, 20);
 
+            Update_Counts();
+            Render_All_Hands();
+
+            // one short beat so the deal reads as a deal rather than an instant snap
+            After(pending > 0 ? 0.32 : 0.05, done);
         }
-        private void Start_Animation() // first distribution
+
+        List<Player> Draw_Order()
         {
-            Random rand = new Random();
-            int ind = rand.Next(0, deck.Count); // upper bound is exclusive - deck.Count - 1 never dealt the last card
-            if (cnt % 2 != 1)
+            List<Player> order = new List<Player>();
+            for (int i = 0; i < players.Count; i++)
             {
-                deck[ind].Use = true;
-                deck[ind].Style = FindResource("BorderStyleHand") as Style;
-                hand.Add(deck[ind]);
-                hcount_tb.Text = hand.Count.ToString();
+                int s = (attackerSeat + i) % players.Count;
+                if (s != defenderSeat && players[s].StillIn) order.Add(players[s]);
             }
-            else
-            {
-                deck[ind].Bord.Style = null;
-                Enem_hand.Add(deck[ind]);
-                ecount_tb.Text = Enem_hand.Count.ToString();
-            }
-            deck[ind].set_BackImage();
-            SystemField.Children.Add(deck[ind].Bord);
-            FormDeck_Animation(deck[ind].Bord, cnt % 2 == 1 ? false : true);
-            deck[ind].Card_Select += MainWindow_Card_Select;
-            Play_Card_Sound();
-            deck.RemoveAt(ind);
-            dcount_tb.Text = (deck.Count + (TrumpImg.Visibility == Visibility.Visible ? 1 : 0)).ToString();
-            cnt++;
+            if (players[defenderSeat].StillIn) order.Add(players[defenderSeat]);
+            return order;
         }
-        private void Play_Card_Sound() // card sended on table sound
+
+        void After(double seconds, Action a)
         {
-            MediaPlayer mp_card = new MediaPlayer();
-            mp_card.Open(new Uri(Game_Paths.Sound("Card_Placed.mp3")));
-            mp_card.Volume = set.Sound / 100;
-            mp_card.Position = new TimeSpan(0, 0, 0);
-            mp_card.SpeedRatio = 0.5;
-            mp_card.Play();
+            DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+            t.Tick += (s, e) => { t.Stop(); a(); };
+            t.Start();
         }
-        private void New_Turn() // initialization of new turn
+
+        // ================= rendering =================
+
+        void Render_All_Hands()
         {
-            if (turn)
-            {
-                endBnt_tb.Text = "Your turn!";
-                take = false;
-            }
-            hand.Sort();
-            Print_Hand(hand, My_Hand, My_Hand.Height - Card_Height - 20);
-            Print_Hand(Enem_hand, Enemy_Hand, 20);
-            if (!turn)
-            {
-                AI_Turn();
-                endBnt_tb.Text = "Take the cards";
-            }
+            foreach (Player p in players) Render_Hand(p);
+            Update_Counts();
         }
-        private void AI_React() // handler AI react on player turn
+
+        void Render_Hand(Player p)
         {
-            foreach (var card in table)
+            if (p.Field == null) return;
+            p.Field.Children.Clear();
+            if (p.Hand.Count == 0) return;
+
+            if (p.IsHuman) p.Hand.Sort();
+
+            bool side = p.Field == SeatL || p.Field == SeatR;
+            double scale = p.IsHuman ? 1.0 : 0.6;
+            double w = CardW * scale, h = CardH * scale;
+            double fieldW = p.Field.ActualWidth > 0 ? p.Field.ActualWidth : 180;
+
+            for (int i = 0; i < p.Hand.Count; i++)
             {
-                if (!temp_table.Contains(card))
+                Card c = p.Hand[i];
+
+                if (p.IsHuman)
                 {
-                    Can_Beat(Enem_hand, card);
+                    c.Show_Image();
+                    c.Use = true;
+                    c.Style = (Style)FindResource(
+                        selected.Contains(c) ? "BorderStyleChoose" : "BorderStyleHand");
                 }
+                else
+                {
+                    c.set_BackImage();
+                    c.Use = false;
+                    c.Style = (Style)FindResource("BorderStandartStyle");
+                    c.Bord.Width = w;
+                    c.Bord.Height = h;
+                }
+
+                double t = p.Hand.Count == 1 ? 0.5 : i / (double)(p.Hand.Count - 1);
+                double bow = (t - 0.5) * 2;
+                double x, y, tilt;
+
+                if (side)
+                {
+                    // Side seats stack downward: a horizontal row would run into the menu tab
+                    // on the left and the trump slot on the right.
+                    double step = Math.Min(34, (260 - h) / Math.Max(1, p.Hand.Count - 1));
+                    x = fieldW / 2 - w / 2 + bow * 10;
+                    y = 34 + step * i;
+                    tilt = bow * 7;
+                }
+                else if (p.IsHuman)
+                {
+                    // Keep the fan clear of the action button parked on the right.
+                    double avail = Math.Max(fieldW - 430, 460);
+                    double step = Math.Min(88, (avail - w) / Math.Max(1, p.Hand.Count - 1));
+                    double total = w + step * (p.Hand.Count - 1);
+                    x = (fieldW - 300) / 2 - total / 2 + step * i;
+                    y = 34 + bow * bow * 26;
+                    tilt = bow * 5;
+                }
+                else
+                {
+                    double step = Math.Min(w * 0.56, (fieldW - 60 - w) / Math.Max(1, p.Hand.Count - 1));
+                    double total = w + step * (p.Hand.Count - 1);
+                    x = fieldW / 2 - total / 2 + step * i;
+                    y = 30;
+                    tilt = bow * 4;
+                }
+
+                c.Bord.RenderTransformOrigin = new Point(0.5, 1);
+                c.Bord.RenderTransform = new RotateTransform(tilt);
+                Panel.SetZIndex(c.Bord, 99 + i);
+
+                p.Field.Children.Add(c.Bord);
+                Canvas.SetLeft(c.Bord, x);
+                Canvas.SetTop(c.Bord, y);
             }
-            if (activeCards == 0)
-            {
-                endBnt_tb.Text = "End the turn";
-            }
-            else
-            {
-                take = true;
-                endBnt_tb.Text = "Enemy taking the cards";
-            }
-            throwsUp = true;
         }
-        private void AI_Turn()
+
+        void Update_Counts()
         {
-            if (Enem_hand.Count == 0) // nothing to attack with - the end-of-game check will pick this up
+            dcount_tb.Text = (deck.Count).ToString();
+            hcount_tb.Text = players.Count > 0 ? players[0].Hand.Count.ToString() : "0";
+            score_tb.Text = score.ToString();
+
+            deckImg.Visibility = deck.Count > 1 ? Visibility.Visible : Visibility.Hidden;
+            TrumpImg.Visibility = trumpTaken ? Visibility.Hidden : Visibility.Visible;
+            hang_Img.Visibility = discard.Count > 0 ? Visibility.Visible : Visibility.Hidden;
+
+            for (int i = 1; i < players.Count; i++)
+            {
+                Border tag = Tag_For(players[i]);
+                if (tag == null) continue;
+                Count_Of(tag).Text = players[i].Finished ? "OUT" : players[i].Hand.Count.ToString();
+                bool active = i == attackerSeat || i == defenderSeat;
+                Dot_Of(tag).Opacity = active ? 1 : 0.25;
+                Dot_Of(tag).Fill = new SolidColorBrush(i == defenderSeat ? Ok() : Accent());
+                tag.BorderBrush = new SolidColorBrush(
+                    active ? Color.FromArgb(0xB0, 0xFF, 0x8C, 0x00) : Color.FromArgb(0x40, 0xFF, 0x8C, 0x00));
+            }
+        }
+
+        // ================= table layout =================
+
+        /// <summary>
+        /// Attacks fan out across the table in a shallow arc, each pair tilted a little, so a
+        /// busy table still reads as separate duels rather than a rigid grid.
+        /// </summary>
+        void Render_Table()
+        {
+            TableField.Children.Clear();
+            if (table.Count == 0)
+            {
+                tableHint.Visibility = Visibility.Visible;
                 return;
-            take = true;
-            Card card = Min(Enem_hand);
-            card.Use = true;
-            curCards.Add(card);
-            Turn(Enemy_Hand);
-        } // handler AI turn on
-        private bool AI_ThrowsUp() // AI throws on table handler
-        {
-            foreach (var enemy_Card in Enem_hand)
-            {
-                foreach (var table_Card in temp_table)
-                {
-                    if (enemy_Card.Index == table_Card.Index && !enemy_Card.isTrump(trump))
-                    {
-                        enemy_Card.Use = true;
-                        curCards.Add(enemy_Card);
-                        Turn(Enemy_Hand);
-                        return true;
-                    }
-                }
             }
-            endBnt_tb.Text = "End turn";
-            return false;
-        }
-        private bool Contains_SameIndex(int index) // check for contain index on active table
-        {
-            foreach (var table_Card in temp_table)
-            {
-                if (index == table_Card.Index)
-                {
-                    return true;
-                }
-            }
-            foreach (var table_Card in table)
-            {
-                if (index == table_Card.Index)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-        private void GetMin_Beat(List<Card> lst, Card card)
-        {
-            Card min = Min(lst);
-            activeCards -= 1;
-            BeatCard_OnTable(min, card);
-        }
-        private bool Can_Beat(List<Card> lst, Card card) // AI trying to find best way to beat cards on table
-        {
-            List<Card> variants = new List<Card>();
-            if (!card.isTrump(trump))
-            {
-                List<Card> SpecVariants = new List<Card>();
-                for (int i = 0; i < Enem_hand.Count; i++)
-                {
-                    if (Enem_hand[i].Index > card.Index && Enem_hand[i].Suit == card.Suit)
-                    {
-                        variants.Add(Enem_hand[i]);
-                    }
-                    if (Enem_hand[i].isTrump(trump))
-                    {
-                        SpecVariants.Add(Enem_hand[i]);
-                    }
-                }
-                if (variants.Count > 0)
-                {
-                    GetMin_Beat(variants, card);
-                    return true;
-                }
-                else
-                {
-                    if (SpecVariants.Count > 0)
-                    {
-                        GetMin_Beat(SpecVariants, card);
-                        return true;
-                    }
-                }
-            }
-            else
-            {
-                for (int i = 0; i < Enem_hand.Count; i++)
-                {
-                    if (Enem_hand[i].Index > card.Index && Enem_hand[i].Suit == card.Suit)
-                    {
-                        variants.Add(Enem_hand[i]);
-                    }
-                }
-                if (variants.Count > 0)
-                {
-                    GetMin_Beat(variants, card);
-                    return true;
-                }
-            }
-            return false;
-        }
-        private void BeatCard_OnTable(Card strike, Card beat) // handler of beating card on table
-        {
-            strike.Show_Image();
-            temp_table.Add(beat);
-            Grid.SetColumn(strike.Bord, Grid.GetColumn(beat.Bord));
-            Grid.SetRow(strike.Bord, 1);
-            Panel.SetZIndex(strike.Bord, 1000);
-            strike.Bord.Margin = new Thickness(35, 0, 0, 25);
-            temp_table.Add(strike);
-            temp_enemyHand.Add(strike);
-            if (turn)
-            {
-                Enem_hand.Remove(strike);
-                Enemy_Hand.Children.Remove(strike.Bord);
-                FromHandToCard_Animation(strike.Bord, beat.Bord, false);
-            }
-            else
-            {
-                hand.Remove(strike);
-                My_Hand.Children.Remove(strike.Bord);
-            }
-            hcount_tb.Text = hand.Count.ToString();
-            ecount_tb.Text = Enem_hand.Count.ToString();
-        }
-        private Card Min(List<Card> variants) // return card with minimal index
-        {
-            int min = 0;
-            for (int i = 0; i < variants.Count; i++)
-            {
-                if (variants[i].Index < variants[min].Index)
-                    min = i;
-            }
-            return variants[min];
-        }
-        private void init_Deck() // initialization of deck
-        {
-            for (int i = 0; i < 9; i++)
-            {
-                for (int j = 0; j < 4; j++)
-                {
-                    Image img = new Image();
-                    img.Source = Card_Images.Face(i, j);
-                    Card card = new Card(i, j, img);
-                    deck.Add(card);
-                }
-            }
-            Random rand = new Random();
-            int index = rand.Next(0, deck.Count); // upper bound is exclusive - the last card could never become trump
-            Trump = deck[index];
-            deck.Remove(Trump);
-            trump = Trump.Suit;
-            TrumpImg.Source = Trump.Img.Source;
-            dcount_tb.Text = (deck.Count + (TrumpImg.Visibility == Visibility.Visible ? 1 : 0)).ToString();
-        }
-        private void Distribution() // fill players hands with cards
-        {
-            endBnt_tb.Text = "Waiting...";
-            if (turn)
-            {
-                player = false;
-                Player_GetCards(false);
-            }
-            else
-            {
-                player = true;
-                Player_GetCards(true);
-            }
-        }
-        public void CheckForDeck() // graphic deck handler
-        {
-            if (deck.Count == 0)
-            {
-                if (showDeck)
-                {
-                    deckImg.Visibility = Visibility.Hidden;
-                    showDeck = false;
-                    deck.Add(Trump);
-                }
-                else
-                {
-                    TrumpImg.Visibility = Visibility.Hidden;
-                    showTrump = false;
-                    deck.Remove(Trump);
-                }
-            }
-        }
-        private bool Player_GetCards(bool player) // fill player hand with cards
-        {
-            if (hand.Count > 5 && Enem_hand.Count > 5)
-            {
-                SystemField.Children.Clear();
-                New_Turn();
-                return true;
-            }
-            if (deck.Count < 1)
-            {
-                SystemField.Children.Clear();
-                New_Turn();
-                return true;
-            }
-            Random rand = new Random();
-            if ((player == true ? hand.Count : Enem_hand.Count) < 6)
-            {
-                int ind = rand.Next(0, deck.Count); // upper bound is exclusive - the last card of the deck was never drawn
-                if (player)
-                {
-                    deck[ind].Use = true;
-                    deck[ind].Style = FindResource("BorderStyleHand") as Style;
-                    deck[ind].Show_Image();
-                    hand.Add(deck[ind]);
-                    hcount_tb.Text = hand.Count.ToString();
-                }
-                else
-                {
-                    deck[ind].Bord.Style = null;
-                    Enem_hand.Add(deck[ind]);
-                    ecount_tb.Text = Enem_hand.Count.ToString();
-                }
-                deck[ind].set_BackImage();
-                deck[ind].Card_Select += MainWindow_Card_Select;
-                SystemField.Children.Add(deck[ind].Bord);
-                FormDeck_Animation(deck[ind].Bord, player);
-                Play_Card_Sound();
-                deck.RemoveAt(ind);
-                CheckForDeck();
-                dcount_tb.Text = (deck.Count + (showDeck && showTrump ? 1 : 0)).ToString();
-            }
-            else
-            {
-                this.player = !player;
-                Player_GetCards(this.player);
-            }
-            return false;
-        }
-        private bool Can_Beat(Card strike, Card beaten) // handler of value between two cards
-        {
-            if (beaten.isTrump(trump))
-            {
-                if (strike.isTrump(trump) && strike.Index > beaten.Index)
-                    return true;
-            }
-            else
-            {
-                if (strike.isTrump(trump))
-                    return true;
-                if (strike.Index > beaten.Index && strike.Suit == beaten.Suit)
-                    return true;
-            }
-            return false;
-        }
-        private void SetColorsToBorders() // defines color on card's border on table
-        {
-            foreach (var item in table)
-            {
-                if (!temp_table.Contains(item))
-                {
-                    if (Can_Beat(curCards[0], item))
-                        item.Set_Color(Theme_Colors.CanBeat);
-                    else
-                        item.Set_Color(Theme_Colors.CannotBeat);
-                }
-            }
-        }
-        private void MainWindow_Card_Select(object card) // handler of card selected
-        {
-            if (!turn)
-            {
-                if (table.Contains((Card)card) && curCards.Count != 0 && tempturn)
-                {
-                    if (Can_Beat(curCards[0], (Card)card))
-                    {
-                        BeatCard_OnTable(curCards[0], (Card)card);
-                        curCards[0].Bord.BeginStoryboard(FindResource("Back_Animation") as Storyboard);
-                        curCards[0].Bord.Style = FindResource("BorderStandartStyle") as Style;
-                        FromHandToCard_Animation(curCards[0].Bord, ((Card)card).Bord, true);
-                        score += 101;
-                        ((Card)card).Remove_Table_Animations();
-                        ((Card)card).Play_BackAnimation();
-                        tempturn = false;
-                    }
-                }
-            }
-            if (tempturn)
-            {
-                if (!curCards.Contains((Card)card))
-                {
-                    if (curCards.Count < 1)
-                    {
-                        curCards.Add((Card)card);
-                        ((Card)card).Style = FindResource("BorderStyleChoose") as Style;
-                        choose = true;
-                        if (!turn)
-                            SetColorsToBorders();
-                    }
-                    else if (curCards[0].Index == ((Card)card).Index && turn)
-                    {
-                        curCards.Add((Card)card);
-                        ((Card)card).Style = FindResource("BorderStyleChoose") as Style;
-                    }
-                    else
-                    {
-                        foreach (Card item in curCards)
-                        {
-                            item.Bord.BeginStoryboard(FindResource("Back_Animation") as Storyboard);
-                            item.Style = FindResource("BorderStyleHand") as Style;
+            tableHint.Visibility = Visibility.Collapsed;
 
-                        }
-                        ((Card)card).Style = FindResource("BorderStyleChoose") as Style;
-                        curCards.Clear();
-                        curCards.Add((Card)card);
-                    }
-                }
-                else
-                {
-                    curCards.Remove((Card)card);
-                    ((Card)card).Style = FindResource("BorderStyleHand") as Style;
-                    if (curCards.Count < 1)
-                        choose = false;
-                }
-            }
-        }
-        private void FormDeck_Animation(Border card, bool flag) // animation for card
-        {
-            double p1 = this.ActualWidth;
-            double p2 = this.ActualHeight;
+            double w = TableField.ActualWidth > 0 ? TableField.ActualWidth : 700;
+            double h = TableField.ActualHeight > 0 ? TableField.ActualHeight : 380;
 
-            DoubleAnimation dx = new DoubleAnimation(p1 - 150, p1 / 2, TimeSpan.FromSeconds(0.3));
-            DoubleAnimation dy = new DoubleAnimation(p2 / 2 - 100, flag == true ? p2 - 170 : 0 + 20, TimeSpan.FromSeconds(0.3));
-            DoubleAnimation dz = new DoubleAnimation(90, 360, TimeSpan.FromSeconds(0.3));
-            dx.Completed += Dx_Completed;
-            RotateTransform rot = new RotateTransform();
+            int n = table.Count;
+            int perRow = n <= 3 ? n : (int)Math.Ceiling(n / 2.0);
+            int rows = n <= 3 ? 1 : 2;
 
-            card.RenderTransform = rot;
-            card.RenderTransformOrigin = new Point(0.5, 0.5);
-
-            rot.BeginAnimation(RotateTransform.AngleProperty, dz);
-            card.BeginAnimation(Canvas.LeftProperty, dx);
-            card.BeginAnimation(Canvas.TopProperty, dy);
-        }
-        private void FromHand_Animation(Border card, bool flag) // animation for card
-        {
-            double end_p = (Table.ColumnDefinitions[0].ActualWidth-50) * table.Count;
-            Panel.SetZIndex(card, 1000);
-            DoubleAnimation dxy = new DoubleAnimation(this.ActualWidth/2 - 75, end_p, TimeSpan.FromSeconds(0.3));
-            DoubleAnimation dy = new DoubleAnimation(flag ? this.ActualHeight - 170 : 20, this.ActualHeight / 2-100, TimeSpan.FromSeconds(0.3));
-            dxy.Completed += Dxy_Completed;
-
-            card.BeginAnimation(Canvas.LeftProperty, dxy);
-            card.BeginAnimation(Canvas.TopProperty, dy);
-        }
-        private void FromTableToHand_Animation(Border card, bool flag) // animation for card
-        {
-            Table.Children.Remove(card);
-            SystemField.Children.Add(card);
-            double end_p = (Table.ColumnDefinitions[0].ActualWidth - 50) * (Grid.GetColumn(card)+1);
-            DoubleAnimation dxy = new DoubleAnimation(end_p, this.ActualWidth / 2 - 75, TimeSpan.FromSeconds(0.3));
-            DoubleAnimation dy = new DoubleAnimation(this.ActualHeight / 2 - 100, flag ? this.ActualHeight - 170 : 20, TimeSpan.FromSeconds(0.3));
-
-            card.BeginAnimation(Canvas.LeftProperty, dxy);
-            card.BeginAnimation(Canvas.TopProperty, dy);
-        }
-        private void FromTableToHang_Animation(Border card) // animation for card
-        {
-            Table.Children.Remove(card);
-            SystemField.Children.Add(card);
-            double end_p = (Table.ColumnDefinitions[0].ActualWidth - 50) * (Grid.GetColumn(card) + 1);
-            DoubleAnimation dxy = new DoubleAnimation(end_p, 0, TimeSpan.FromSeconds(0.3));
-            DoubleAnimation dy = new DoubleAnimation(this.ActualHeight / 2, this.ActualHeight / 2-75, TimeSpan.FromSeconds(0.3));
-
-            card.BeginAnimation(Canvas.LeftProperty, dxy);
-            card.BeginAnimation(Canvas.TopProperty, dy);
-        }
-        private void FromHandToCard_Animation(Border card, Border beaten, bool flag) // animation for card
-        {
-            SystemField.Children.Add(card);
-            double end_p = (Table.ColumnDefinitions[0].ActualWidth - 50) * (Grid.GetColumn(beaten) + 1);
-            DoubleAnimation dx_ToCard = new DoubleAnimation(this.ActualWidth/2-75, end_p, TimeSpan.FromSeconds(0.3));
-            DoubleAnimation dy = new DoubleAnimation(flag ? this.ActualHeight - 170 : 20, this.ActualHeight / 2 - 100, TimeSpan.FromSeconds(0.3));
-            dx_ToCard.Completed += Dx_ToCard_Completed;
-
-            card.BeginAnimation(Canvas.LeftProperty, dx_ToCard);
-            card.BeginAnimation(Canvas.TopProperty, dy);
-        }
-        private void Dx_ToCard_Completed(object sender, EventArgs e)
-        {
-            SystemField.Children.Clear();
-            if (!turn)
+            for (int i = 0; i < n; i++)
             {
-                Table.Children.Add(curCards[0].Bord);
-                curCards.Clear();
-                Sound_CardPlaced();
-                choose = false;
-                if (table.Count < 7 && hand.Count > 0)
-                {
-                    if (!AI_ThrowsUp())
-                    {
-                        endBnt_tb.Text = "End turn";
-                        take = false;
-                    }
-                }
-                else
-                {
-                    endBnt_tb.Text = "End turn";
-                    take = false;
-                }
-            }
-            else
-            {
-                Play_Card_Sound();
-                foreach (var item in temp_enemyHand)
-                {
-                    Table.Children.Add(item.Bord);
-                }
+                Attack a = table[i];
+                int row = i / perRow;
+                int col = i % perRow;
+                int inRow = Math.Min(perRow, n - row * perRow);
 
-                temp_enemyHand.Clear();
+                double spacing = Math.Min(150, (w - 150) / Math.Max(1, inRow));
+                double rowW = spacing * (inRow - 1);
+                double x = w / 2 - rowW / 2 + spacing * col - CardW / 2;
+
+                double rowY = rows == 1 ? h / 2 - CardH / 2 : (row == 0 ? h * 0.30 : h * 0.60) - CardH / 2;
+                double bow = inRow == 1 ? 0 : (col / (double)(inRow - 1) - 0.5) * 2;
+                double y = rowY - bow * bow * 14 + 14;
+
+                Place(a.Card, x, y, bow * 4, 100 + i * 2);
+
+                if (a.Answer != null)
+                {
+                    // the answering card lands across the attack, offset and rolled over
+                    Place(a.Answer, x + 26, y + 30, bow * 4 + 11, 101 + i * 2);
+                }
             }
-            tempturn = true;
         }
-        private void Dxy_Completed(object sender, EventArgs e)
+
+        void Place(Card c, double x, double y, double angle, int z)
         {
-            SystemField.Children.Clear();
-            foreach (var curCard in curCards)
+            c.Style = (Style)FindResource("BorderStandartStyle");
+            c.Bord.RenderTransformOrigin = new Point(0.5, 0.5);
+            c.Bord.RenderTransform = new RotateTransform(angle);
+            Panel.SetZIndex(c.Bord, z);
+            if (c.Bord.Parent is Panel old) old.Children.Remove(c.Bord);
+            TableField.Children.Add(c.Bord);
+            Canvas.SetLeft(c.Bord, x);
+            Canvas.SetTop(c.Bord, y);
+        }
+
+        Point Centre_Of(Card c, UIElement space)
+        {
+            try
             {
-                Table.Children.Add(curCard.Bord);
-                Panel.SetZIndex(curCard.Bord, 98);
+                GeneralTransform t = c.Bord.TransformToVisual(space);
+                return t.Transform(new Point(c.Bord.ActualWidth / 2, c.Bord.ActualHeight / 2));
             }
+            catch (InvalidOperationException)
+            {
+                return new Point(0, 0);
+            }
+        }
+
+        // ================= phases =================
+
+        void Begin_Attack()
+        {
+            phase = Phase.Attack;
+            humanTook = false;
+            Update_Counts();
+
+            if (attackerSeat == 0) Prompt("PLAY A CARD");
+            else After(Think(), Ai_Attack);
+        }
+
+        double Think() => 0.5 + rng.NextDouble() * (setup.Level == Difficulty.Easy ? 0.9 : 0.6);
+
+        void Prompt(string s)
+        {
+            endBnt_tb.Text = s;
+            actBtn.IsEnabled = attackerSeat == 0 || defenderSeat == 0;
+        }
+
+        Board_View View() => new Board_View
+        {
+            Trump = trump,
+            DeckLeft = deck.Count,
+            TrumpVisible = !trumpTaken,
+            Table = table,
+            Discard = discard,
+            HandSizes = players.Select(p => p.Hand.Count).ToArray(),
+            DefenderSeat = defenderSeat
+        };
+
+        void Ai_Attack()
+        {
+            Player at = players[attackerSeat];
+            Card c = table.Count == 0
+                ? ai.ChooseAttack(at.Hand, View())
+                : ai.ChooseThrowIn(at.Hand, View(), Attack_Room());
+
+            if (c == null) { Attack_Over(); return; }
+
+            Play_Attack(at, c, () =>
+            {
+                if (table.Count == 0 || Attack_Room() <= 0) { Begin_Defend(); return; }
+                Begin_Defend();
+            });
+        }
+
+        int Attack_Room()
+        {
+            int cap = Math.Min(MaxAttacks, players[defenderSeat].Hand.Count + Unanswered());
+            return Math.Max(0, cap - table.Count);
+        }
+
+        int Unanswered() => table.Count(a => !a.Beaten);
+
+        void Play_Attack(Player p, Card c, Action done)
+        {
+            p.Hand.Remove(c);
+            Attack a = new Attack(c, table.Count);
+            table.Add(a);
+
+            c.Show_Image();
+            c.Use = true;
+            Render_Hand(p);
+            Render_Table();
+            Update_Counts();
+
+            Card_Fx.Impact(FxField, Centre_Of(c, FxField), c.isTrump(trump) ? Accent() : Cyan(), 0.7);
             Sound_CardPlaced();
-            curCards.Clear();
-        }
-        private void Dx_Completed(object sender, EventArgs e)
-        {
-            if (first_Turn)
+
+            if (p.IsHuman)
             {
-                if (cnt < 12)
-                    Start_Animation();
-                else
-                {
-                    first_Turn = false;
-                    SystemField.Children.Clear();
-                    New_Turn();
-                }
+                score += 10 * (c.Index + 1);
+                Card_Fx.FloatText(FxField, Centre_Of(c, FxField), "+" + (10 * (c.Index + 1)), Accent(), 17);
+                Update_Counts();
+            }
+
+            After(0.24, done);
+        }
+
+        void Begin_Defend()
+        {
+            if (Unanswered() == 0) { Attack_Continue(); return; }
+
+            phase = Phase.Defend;
+            Update_Counts();
+
+            if (defenderSeat == 0)
+            {
+                Prompt("BEAT IT  ·  OR TAKE");
             }
             else
             {
-                Player_GetCards(player);
+                After(Think(), Ai_Defend);
             }
         }
-        private void Print_Hand(List<Card> lst, Canvas field, double height) // show cards in player hand
+
+        void Ai_Defend()
         {
-            field.Children.Clear();
-            int x = 0;
-            if (lst.Count < 10)
+            Player def = players[defenderSeat];
+            Attack open = table.FirstOrDefault(a => !a.Beaten);
+            if (open == null) { Attack_Continue(); return; }
+
+            Card answer = ai.ChooseDefence(def.Hand, open.Card, View());
+            if (answer == null) { Take_Table(); return; }
+
+            Beat(def, open, answer, () => Begin_Defend());
+        }
+
+        void Beat(Player p, Attack a, Card answer, Action done)
+        {
+            p.Hand.Remove(answer);
+            a.Answer = answer;
+            answer.Show_Image();
+
+            Render_Hand(p);
+            Render_Table();
+            Update_Counts();
+
+            Point at = Centre_Of(answer, FxField);
+            Card_Fx.Impact(FxField, at, answer.isTrump(trump) ? Accent() : Ok(),
+                           answer.Suit == Card_Suit.Joker ? 1.5 : 1.0);
+            Sound_CardPlaced();
+
+            if (p.IsHuman)
             {
-                for (int i = 0; i < lst.Count; i++)
-                {
-                    if (lst == hand)
-                    {
-                        lst[i].Show_Image();
-                    }
-                    lst[i].SetLocation(field.Width / 2 - (40 * lst.Count) + x, height, field);
-                    x += 80;
-                }
+                score += 101;
+                Card_Fx.FloatText(FxField, at, "+101", Ok(), 19);
+                Update_Counts();
             }
-            else if (lst.Count < 15)
+
+            After(0.26, done);
+        }
+
+        /// <summary>All attacks answered - the attackers may pile more on.</summary>
+        void Attack_Continue()
+        {
+            phase = Phase.Attack;
+
+            if (Attack_Room() <= 0 || players[defenderSeat].Hand.Count == 0)
             {
-                for (int i = 0; i < lst.Count; i++)
-                {
-                    lst[i].SetLocation(field.Width / 2 - (30 * lst.Count) + x, height, field);
-                    x += 55;
-                }
+                Attack_Over();
+                return;
+            }
+
+            int next = Next_Thrower();
+            if (next < 0) { Attack_Over(); return; }
+
+            if (next == 0)
+            {
+                attackerSeat = 0;
+                Prompt("THROW IN  ·  OR DONE");
             }
             else
             {
-                for (int i = 0; i < lst.Count; i++)
-                {
-                    lst[i].SetLocation(field.Width / 2 - (20 * lst.Count) + x, height, field);
-                    x += 35;
-                }
+                attackerSeat = next;
+                After(Think(), Ai_Attack);
             }
         }
-        private void Img_Table_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) // player turn (sending card of table)
+
+        /// <summary>Anyone but the defender holding a rank already on the table.</summary>
+        int Next_Thrower()
         {
-            if (turn)
+            HashSet<int> ranks = new HashSet<int>();
+            foreach (Attack a in table)
             {
-                if (!throwsUp)
-                {
-                    if (choose && curCards.Count + table.Count < 7 && Enem_hand.Count >= curCards.Count && tempturn)
-                    {
-                        activeCards = curCards.Count;
-                        Turn(My_Hand);
-                        Init_AI_React();
-                        choose = false;
-                    }
-                }
-                else
-                {
-                    if (choose && curCards.Count + table.Count < 7 && Enem_hand.Count >= curCards.Count && Contains_SameIndex(curCards[0].Index) && tempturn)
-                    {
-                        activeCards = curCards.Count;
-                        Turn(My_Hand);
-                        if (!take)
-                        {
-                            Init_AI_React();
-                        }
-                        choose = false;
-                    }
-                }
+                ranks.Add(a.Card.Index);
+                if (a.Answer != null) ranks.Add(a.Answer.Index);
             }
-        }
-        private void Init_AI_React() // "AI thinking" handler
-        {
-            DispatcherTimer dt = new DispatcherTimer();
-            Random rand = new Random();
-            dt.Interval = TimeSpan.FromSeconds(rand.Next(1, 3));
-            dt.Tick += Dt_Tick;
-            dt.Start();
-        }
-        private void Dt_Tick(object sender, EventArgs e)
-        {
-            ((DispatcherTimer)sender).Stop();
-            AI_React();
-            tempturn = true;
-        }
-        private void Turn(Canvas fieldCanvas) // player sending card on table
-        {
-            foreach (Card curCard in curCards)
+
+            for (int i = 0; i < players.Count; i++)
             {
-                curCard.Show_Image();
-                curCard.Style = FindResource("BorderStandartStyle") as Style;
-                table.Add(curCard);
-                double p1 = Canvas.GetLeft(curCard.Bord);
-                fieldCanvas.Children.Remove(curCard.Bord);
-                SystemField.Children.Add(curCard.Bord);
-                if (turn)
-                {
-                    curCard.Bord.BeginStoryboard(FindResource("Back_Animation") as Storyboard);
-                    score += 10 * curCard.Index;
-                    curCard.Use = false;
-                    hand.Remove(curCard);
-                    FromHand_Animation(curCard.Bord, true);
-                    tempturn = false;
-                }
-                else
-                {
-                    Enem_hand.Remove(curCard);
-                    curCard.Add_Table_Animations();
-                    FromHand_Animation(curCard.Bord, false);
-                }
-                Grid.SetRow(curCard.Bord, 1);
-                if (table.Count > 0)
-                {
-                    Grid.SetColumn(curCard.Bord, table.Count - 1);
-                }
-                else
-                {
-                    Grid.SetColumn(curCard.Bord, 0);
-                }
+                int s = (defenderSeat + i) % players.Count;
+                if (s == defenderSeat || !players[s].StillIn) continue;
+                if (players[s].Hand.Any(c => ranks.Contains(c.Index))) return s;
             }
-            hcount_tb.Text = hand.Count.ToString();
-            ecount_tb.Text = Enem_hand.Count.ToString();
+            return -1;
         }
-        private void Sound_CardPlaced() // card sound
+
+        void Attack_Over()
         {
-            MediaPlayer mp_turn = new MediaPlayer();
-            mp_turn.Open(new Uri(Game_Paths.Sound("Card_Placed.mp3")));
-            mp_turn.Volume = set.Sound / 100;
-            mp_turn.Play();
+            if (Unanswered() > 0) { Begin_Defend(); return; }
+            End_Round(false);
         }
-        private void ClearTable() // Clearing table after turn
+
+        void Take_Table()
         {
-            Table.Children.Clear();
+            humanTook = defenderSeat == 0;
+            End_Round(true);
+        }
+
+        void End_Round(bool defenderTook)
+        {
+            phase = Phase.Resolving;
+            selected.Clear();
+
+            Player def = players[defenderSeat];
+            List<Card> pile = new List<Card>();
+            foreach (Attack a in table)
+            {
+                pile.Add(a.Card);
+                if (a.Answer != null) pile.Add(a.Answer);
+            }
+
+            Point where = table.Count > 0 ? Centre_Of(table[0].Card, FxField) : new Point(0, 0);
+
+            if (defenderTook)
+            {
+                foreach (Card c in pile)
+                {
+                    c.Use = false;
+                    def.Hand.Add(c);
+                }
+                Card_Fx.Impact(FxField, where, Bad(), 1.6);
+                Card_Fx.FloatText(FxField, where, def.Name + " TAKES " + pile.Count, Bad(), 21);
+            }
+            else
+            {
+                discard.AddRange(pile);
+                Card_Fx.Impact(FxField, where, Ok(), 1.6);
+                Card_Fx.FloatText(FxField, where, "BEATEN", Ok(), 21);
+                if (defenderSeat != 0) score += 25;
+            }
+
             table.Clear();
-            temp_enemyHand.Clear();
-            temp_table.Clear();
-            throwsUp = false;
-            curCards.Clear();
-            activeCards = 0;
-        }
-        private void Back_ToHand(Card card) // set settings to card
-        {
-            card.Play_BackAnimation();
-            card.Bord.Margin = new Thickness(0);
-            card.Remove_Table_Animations();
-            
-            if (!turn)
+            TableField.Children.Clear();
+            Render_All_Hands();
+            Render_Table();
+
+            After(0.55, () =>
             {
-                card.Style = FindResource("BorderStyleHand") as Style;
-                card.Set_Color(Theme_Colors.Playable);
-                card.Use = true;
+                // roles rotate: a successful defender attacks next, otherwise play passes over them
+                int nextAttacker = defenderTook ? Next_Seat(defenderSeat) : defenderSeat;
+
+                Deal_To_Six(() =>
+                {
+                    Retire_Finished();
+                    if (Check_Over()) return;
+
+                    attackerSeat = players[nextAttacker].StillIn ? nextAttacker : Next_Seat(nextAttacker);
+                    defenderSeat = Next_Seat(attackerSeat);
+                    turnNo++;
+                    Begin_Attack();
+                });
+            });
+        }
+
+        void Retire_Finished()
+        {
+            if (deck.Count > 0) return;
+            foreach (Player p in players)
+                if (p.Hand.Count == 0) p.Finished = true;
+        }
+
+        bool Check_Over()
+        {
+            int left = players.Count(p => p.StillIn);
+            if (left > 1) return false;
+
+            phase = Phase.Over;
+            Player loser = players.FirstOrDefault(p => p.StillIn);
+
+            int result;
+            if (loser == null) result = 3;                 // everyone emptied together
+            else if (loser.IsHuman) result = 2;
+            else result = 1;
+
+            Records_list rl = new Records_list();
+            rl.AddRecord(score);
+            rl.Save();
+
+            GameResult_Window gw = new GameResult_Window(result, score + turnNo * 10);
+            gw.BackBtn_Pressed += Gm_BackBtn_Pressed;
+            gw.RetryBtn_Pressed += Gw_RetryBtn_Pressed;
+            Window_Border.Child = gw;
+            return true;
+        }
+
+        // ================= human input =================
+
+        void Card_Clicked(object cardObj)
+        {
+            Card c = (Card)cardObj;
+            if (phase == Phase.Over || phase == Phase.Resolving) return;
+
+            // defending: pick a hand card, then click the attack it should beat
+            if (defenderSeat == 0 && phase == Phase.Defend)
+            {
+                if (players[0].Hand.Contains(c))
+                {
+                    Toggle_Select(c, true);
+                    return;
+                }
+
+                Attack target = table.FirstOrDefault(a => a.Card == c && !a.Beaten);
+                if (target != null && selected.Count == 1)
+                {
+                    Card answer = selected[0];
+                    if (Fool_Ai.Beats(answer, target.Card, trump))
+                    {
+                        selected.Clear();
+                        Beat(players[0], target, answer, Begin_Defend);
+                    }
+                    else
+                    {
+                        Card_Fx.Refuse(c.Bord);
+                        Card_Fx.Impact(FxField, Centre_Of(c, FxField), Bad(), 0.7);
+                    }
+                }
+                return;
             }
+
+            // attacking: select one or more cards of the same rank
+            if (attackerSeat == 0 && phase == Phase.Attack && players[0].Hand.Contains(c))
+                Toggle_Select(c, false);
+        }
+
+        void Toggle_Select(Card c, bool single)
+        {
+            if (selected.Contains(c)) selected.Remove(c);
             else
             {
-                card.Style = FindResource("BorderStandartStyle") as Style;
-                card.Set_Color(Theme_Colors.OnTable);
-                card.Use = false;
+                if (single || (selected.Count > 0 && selected[0].Index != c.Index))
+                    selected.Clear();
+                selected.Add(c);
             }
-            Panel.SetZIndex(card.Bord, 99);
+            Highlight();
+            Render_Hand(players[0]);
         }
-        private void End_Turn() // handler of end of turn
+
+        /// <summary>Colour the table so it is obvious what the selected card can answer.</summary>
+        void Highlight()
         {
-            if (take)
+            foreach (Attack a in table)
             {
-                if (!turn)
-                {
-                    foreach (var item in table)
-                    {
-                        Back_ToHand(item);
-                        FromTableToHand_Animation(item.Bord, true);
-                        hand.Add(item);
-                    }
-                    foreach (var item in temp_table)
-                    {
-                        if (!table.Contains(item))
-                        {
-                            Back_ToHand(item);
-                            FromTableToHand_Animation(item.Bord, true);
-                            hand.Add(item);
-                        }
-                    }
-                    ClearTable();
-                }
+                if (a.Beaten) continue;
+                if (defenderSeat == 0 && selected.Count == 1)
+                    a.Card.Set_Color(Fool_Ai.Beats(selected[0], a.Card, trump)
+                        ? Theme_Colors.CanBeat : Theme_Colors.CannotBeat);
                 else
-                {
-                    foreach (var item in table)
-                    {
-                        Back_ToHand(item);
-                        FromTableToHand_Animation(item.Bord, false);
-                        Enem_hand.Add(item);
-                        item.set_BackImage();
-                    }
-                    foreach (var item in temp_table)
-                    {
-                        if (!table.Contains(item))
-                        {
-                            Enem_hand.Add(item);
-                            FromTableToHand_Animation(item.Bord, false);
-                            Back_ToHand(item);
-                            item.set_BackImage();
-                        }
-                    }
-                    ClearTable();
-                }
+                    a.Card.Set_Color(Theme_Colors.OnTable);
             }
-            else
-            {
-                foreach (var item in temp_table)
-                {
-                    FromTableToHang_Animation(item.Bord);
-                    hang.Add(item);
-                }
-                ClearTable();
-                turn = !turn;
-                hcount_tb.Text = hand.Count.ToString();
-                ecount_tb.Text = Enem_hand.Count.ToString();
-                dcount_tb.Text = (deck.Count + (showDeck && showTrump ? 1 : 0)).ToString();
-                hang_Img.Visibility = Visibility.Visible;
-            }
-            if (!CheckEnd())
-            {
-                curTurn++;
-                Distribution();
-            }
-            
         }
-        private bool CheckEnd()
+
+        void Table_Clicked(object sender, MouseButtonEventArgs e)
         {
-            int index = End_Game();
-            if(index > 0)
+            if (attackerSeat != 0 || phase != Phase.Attack || selected.Count == 0) return;
+
+            if (table.Count > 0 && !Rank_On_Table(selected[0].Index))
             {
-                Records_list rlst = new Records_list();
-                rlst.AddRecord(score);
-                rlst.Save();
-                GameResult_Window gw = new GameResult_Window(index, score+curTurn*10);
-                gw.BackBtn_Pressed += Gm_BackBtn_Pressed;
-                gw.RetryBtn_Pressed += Gw_RetryBtn_Pressed;
-                Window_Border.Child = gw;
-                return true;
+                Card_Fx.Refuse(tableFrame);
+                return;
             }
-            return false;
+            if (selected.Count > Attack_Room())
+            {
+                Card_Fx.Refuse(tableFrame);
+                return;
+            }
+
+            List<Card> play = new List<Card>(selected);
+            selected.Clear();
+            Play_Sequence(play, 0);
         }
-        private void Gw_RetryBtn_Pressed() // "Retry" button handler
+
+        void Play_Sequence(List<Card> cards, int i)
         {
-            music.Stop();
-            this.Content = new Game_Window();
+            if (i >= cards.Count) { Begin_Defend(); return; }
+            Play_Attack(players[0], cards[i], () => Play_Sequence(cards, i + 1));
         }
-        private void Load_Game(string fileName) // creating new game and loading data from file
+
+        bool Rank_On_Table(int rank)
         {
-            hang = new List<Card>();
-            deck = new List<Card>();
-            hand = new List<Card>();
-            table = new List<Card>();
-            Enem_hand = new List<Card>();
-            temp_enemyHand = new List<Card>();
-            temp_table = new List<Card>();
-            curCards = new List<Card>();
-            Trump = new Card(0, 0, new Image());
-            string tmp = "";
-            GameInfo gm = new GameInfo(deck, hand, Enem_hand, temp_enemyHand, table, temp_table, hang, Trump, ref activeCards, ref throwsUp, ref turn, ref take, curTurn, tmp, score, showDeck, showTrump);
-            gm.LoadGame(fileName, out activeCards, out throwsUp, out turn, out take, out curTurn, out tmp, out score,out showDeck,out showTrump);
-            trump = Trump.Suit;
-            if(showTrump)
-                TrumpImg.Source = Trump.Img.Source;
-            if (!showDeck)
-                deckImg.Source = null;
-            endBnt_tb.Text = tmp;
-            first_Turn = false;
-            hcount_tb.Text = hand.Count.ToString();
-            ecount_tb.Text = Enem_hand.Count.ToString();
-            dcount_tb.Text = (deck.Count + (showDeck && showTrump ? 1 : 0)).ToString();
-            if(hang.Count > 0)
-                hang_Img.Visibility = Visibility.Visible;
+            return table.Any(a => a.Card.Index == rank || (a.Answer != null && a.Answer.Index == rank));
         }
-        private GameMenu_Window init_Menu() // initialization menu panel
+
+        /// <summary>The one big button: play, throw in, finish the attack, or take.</summary>
+        void Act_Clicked(object sender, RoutedEventArgs e)
+        {
+            if (phase == Phase.Defend && defenderSeat == 0)
+            {
+                Take_Table();
+                return;
+            }
+
+            if (phase == Phase.Attack && attackerSeat == 0)
+            {
+                if (selected.Count > 0) { Table_Clicked(null, null); return; }
+                if (table.Count == 0) { Card_Fx.Refuse(actBtn); return; }
+                Attack_Over();
+            }
+        }
+
+        // ================= menu / chrome =================
+
+        void Border_MouseEnter(object sender, MouseEventArgs e)
+        {
+            bord_Menu.Child = init_Menu();
+            ThicknessAnimation a = new ThicknessAnimation(new Thickness(-200, 0, 0, 0), new Thickness(0),
+                TimeSpan.FromSeconds(0.22))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+            bord_Menu.BeginAnimation(MarginProperty, a);
+
+            DoubleAnimation fade = new DoubleAnimation(1, 0, TimeSpan.FromSeconds(0.15));
+            menuTab.BeginAnimation(OpacityProperty, fade);
+        }
+
+        void Border_MouseLeave(object sender, MouseEventArgs e)
+        {
+            ThicknessAnimation a = new ThicknessAnimation(new Thickness(0), new Thickness(-200, 0, 0, 0),
+                TimeSpan.FromSeconds(0.22))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            a.Completed += (s, ev) => bord_Menu.Child = null;
+            bord_Menu.BeginAnimation(MarginProperty, a);
+
+            DoubleAnimation fade = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.2));
+            menuTab.BeginAnimation(OpacityProperty, fade);
+        }
+
+        GameMenu_Window init_Menu()
         {
             GameMenu_Window gm = new GameMenu_Window();
-
             gm.RetryBtn_Pressed += Gw_RetryBtn_Pressed;
             gm.Savebtn_Pressed += Gm_Savebtn_Pressed;
             gm.LoadBtn_Pressed += Gm_LoadBtn_Pressed;
@@ -929,25 +847,26 @@ namespace Fool_WPF
             gm.BackBtn_Pressed += Gm_BackBtn_Pressed;
             return gm;
         }
-        private void Gm_BackBtn_Pressed() // "Exit" button handler
-        {
-            music.Stop();
-            this.Content = new Main_Menu();
-        }
-        private void Gm_Settingbtn_Pressed()// "Settings" button handler
+
+        void Gw_RetryBtn_Pressed() { music.Stop(); Content = new Game_Window(setup); }
+        void Gm_BackBtn_Pressed() { music.Stop(); Content = new Main_Menu(); }
+
+        void Gm_Settingbtn_Pressed()
         {
             Settings_Window sw = new Settings_Window(music);
             sw.BackBtn_Pressed += Sw_BackBtn_Pressed;
             Window_Border.Child = sw;
         }
-        private void Gm_LoadBtn_Pressed()// "Load" button handler
+
+        void Gm_LoadBtn_Pressed()
         {
             Load_Window lw = new Load_Window(music);
             lw.BackBtn_Pressed += Sw_BackBtn_Pressed;
             lw.ReCreateBtn_Pressed += Gm_LoadBtn_Pressed;
             Window_Border.Child = lw;
         }
-        private void Gm_Savebtn_Pressed()// "Save" button handler
+
+        void Gm_Savebtn_Pressed()
         {
             Savegame_Window sw = new Savegame_Window();
             sw.BackBtn_Pressed += Sw_BackBtn_Pressed;
@@ -955,49 +874,87 @@ namespace Fool_WPF
             sw.ReCreateBtn_Pressed += Gm_Savebtn_Pressed;
             Window_Border.Child = sw;
         }
-        private void Sw_Save_FileName(string filename) // saving game data to file
+
+        void Sw_Save_FileName(string filename)
         {
-            GameInfo gm = new GameInfo(deck, hand, Enem_hand, temp_enemyHand, table, temp_table,hang, Trump, ref activeCards, ref throwsUp, ref turn, ref take, curTurn, endBnt_tb.Text, score,showDeck,showTrump);
-            gm.SaveGame(filename);
+            new Game_State(this).Save(filename);
             Window_Border.Child = null;
         }
-        private void Sw_BackBtn_Pressed() // "Back" button handler
+
+        void Sw_BackBtn_Pressed() { Window_Border.Child = null; }
+
+        // ================= audio =================
+
+        void MusicP_Init()
         {
-            Window_Border.Child = null;
+            music.Open(new Uri(Game_Paths.Sound("MM_music.mp3")));
+            music.Volume = set.Music / 100;
+            music.Position = TimeSpan.Zero;
+            music.MediaEnded += (s, e) => MusicP_Init();
+            music.Play();
         }
-        private void Border_MouseEnter(object sender, MouseEventArgs e) // menu panel enter animation
+
+        void Sound_CardPlaced()
         {
-            bord_Menu.Child = init_Menu();
-            bord_Menu.Width = 200;
-            bord_Menu.Margin = new Thickness(-180, 0, 0, 0);
-            ThicknessAnimation da = new ThicknessAnimation(new Thickness(0), TimeSpan.FromSeconds(0.1));
-            da.Completed += Da_Completed;
-            bord_Menu.BeginAnimation(Grid.MarginProperty, da);
+            MediaPlayer mp = new MediaPlayer();
+            mp.Open(new Uri(Game_Paths.Sound("Card_Placed.mp3")));
+            mp.Volume = set.Sound / 100;
+            mp.Play();
         }
-        private void Da_Completed(object sender, EventArgs e)
+
+        // ================= save / load =================
+
+        internal Game_Setup Setup => setup;
+        internal List<Player> Players => players;
+        internal List<Card> Deck => deck;
+        internal List<Card> Discard => discard;
+        internal List<Attack> Table => table;
+        internal Card TrumpCard => trumpCard;
+        internal int AttackerSeat { get => attackerSeat; set => attackerSeat = value; }
+        internal int DefenderSeat { get => defenderSeat; set => defenderSeat = value; }
+        internal int Score { get => score; set => score = value; }
+        internal int TurnNo { get => turnNo; set => turnNo = value; }
+        internal bool TrumpTaken { get => trumpTaken; set => trumpTaken = value; }
+
+        void Load_Game(string fileName)
         {
-            bord_Menu.Margin = new Thickness(0);
-        }
-        private void Border_MouseLeave(object sender, MouseEventArgs e) // menu panel exit animation
-        {
-            ThicknessAnimation da = new ThicknessAnimation(new Thickness(-200,0,0,0), TimeSpan.FromSeconds(0.1));
-            da.Completed += Da_Completed1;
-            bord_Menu.BeginAnimation(Grid.MarginProperty, da);
-            
-        }
-        private void Da_Completed1(object sender, EventArgs e)
-        {
-            bord_Menu.Width = 20;
-            bord_Menu.BeginAnimation(Grid.MarginProperty, null);
-            bord_Menu.Margin = new Thickness(0);
-            bord_Menu.Child = null;
-        }
-        private void Border_MouseLeftButtonUp(object sender, RoutedEventArgs e) // end of turn button handler
-        {
-            if (turn && table.Count < 1)
-            { }
-            else
-                End_Turn();
+            Game_State state = Game_State.Load(fileName);
+            if (state == null)
+            {
+                Content = new Main_Menu();
+                return;
+            }
+
+            setup = state.Setup;
+            ai = new Fool_Ai(setup.Level, rng);
+            modeTag.Text = setup.DeckSize + " CARDS  ·  " + setup.PlayerCount + "P  ·  "
+                         + Game_Setup.Name(setup.Level);
+
+            state.ApplyTo(this);
+            Seat_Layout();
+
+            trump = trumpCard.Suit;
+            TrumpImg.Source = trumpCard.Img.Source;
+            Card_Fx.Breathe(TrumpImg, Accent(), 0.3, 0.8);
+
+            foreach (Player p in players)
+                foreach (Card c in p.Hand)
+                    c.Card_Select += Card_Clicked;
+            foreach (Attack a in table)
+            {
+                a.Card.Card_Select += Card_Clicked;
+                if (a.Answer != null) a.Answer.Card_Select += Card_Clicked;
+            }
+
+            Render_All_Hands();
+            Render_Table();
+            Update_Counts();
+
+            After(0.2, () =>
+            {
+                if (Unanswered() > 0) Begin_Defend();
+                else Begin_Attack();
+            });
         }
     }
 }

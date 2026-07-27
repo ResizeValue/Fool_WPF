@@ -68,8 +68,18 @@ namespace Fool_WPF
 
         private void Play_Click(object sender, RoutedEventArgs e)
         {
+            // deck size, seat count and difficulty are chosen before anything is dealt
+            Setup_Window sw = new Setup_Window();
+            sw.BackBtn_Pressed += Sw_BackBtn_Pressed;
+            sw.Confirmed += Setup_Confirmed;
+            fl.Children.Add(sw);
+        }
+
+        private void Setup_Confirmed(object setup)
+        {
             mp.Stop();
-            this.Content = new Game_Window();
+            fl.Children.Clear();
+            this.Content = new Game_Window((Game_Setup)setup);
         }
 
         private void Button_Click(object sender, RoutedEventArgs e)

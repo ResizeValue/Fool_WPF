@@ -13,8 +13,9 @@ namespace CardGen
     /// black ground, amber accent, chamfered frames, tech grid, no rounded corners.
     ///
     /// Suit indices follow the original art so old save files keep meaning the same cards:
-    ///   0 = diamonds, 1 = clubs, 2 = hearts, 3 = spades
-    /// Rank indices are 0..8 = 6, 7, 8, 9, 10, J, Q, K, A.
+    ///   0 = diamonds, 1 = clubs, 2 = hearts, 3 = spades, 4 = joker
+    /// Rank indices are 0..12 = 2,3,4,5,6,7,8,9,10,J,Q,K,A, plus 13 for the joker.
+    /// A 36 card deck uses ranks 4..12; a 54 card deck uses everything plus two jokers.
     /// </summary>
     static class Program
     {
@@ -22,11 +23,13 @@ namespace CardGen
         const int H = 450;
         const double Chamfer = 24;
 
-        static readonly string[] Ranks = { "6", "7", "8", "9", "10", "J", "Q", "K", "A" };
+        static readonly string[] Ranks =
+            { "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A" };
 
         static readonly Color Amber = Color.FromRgb(0xFF, 0x8C, 0x00);
         static readonly Color AmberDeep = Color.FromRgb(0xFF, 0x6B, 0x00);
         static readonly Color Pale = Color.FromRgb(0xEC, 0xEC, 0xF0);
+        static readonly Color Cyan = Color.FromRgb(0x00, 0xE5, 0xFF);
         static readonly Color Ink = Color.FromRgb(0x0B, 0x0B, 0x0D);
 
         [STAThread]
@@ -48,18 +51,22 @@ namespace CardGen
             FontFamily sub = new FontFamily(new Uri(fontDir + Path.DirectorySeparatorChar), "./#Rajdhani");
 
             Directory.CreateDirectory(outDir);
-            for (int suit = 0; suit < 4; suit++)
+            for (int suit = 0; suit <= 4; suit++)
                 Directory.CreateDirectory(Path.Combine(outDir, suit.ToString()));
 
             int n = 0;
             for (int suit = 0; suit < 4; suit++)
             {
-                for (int rank = 0; rank < 9; rank++)
+                for (int rank = 0; rank < 13; rank++)
                 {
                     Save(DrawFace(rank, suit, head), Path.Combine(outDir, suit.ToString(), rank + ".png"));
                     n++;
                 }
             }
+
+            // joker lives at suit 4, rank 13
+            Save(DrawJoker(head, sub), Path.Combine(outDir, "4", "13.png"));
+            n++;
 
             Save(DrawBack(head, sub), Path.Combine(outDir, "Back.png"));
             Console.WriteLine("wrote {0} faces + Back.png to {1}", n, outDir);
@@ -223,9 +230,9 @@ namespace CardGen
                 DrawCorner(dc, label, suit, head, ink, false);
                 DrawCorner(dc, label, suit, head, ink, true);
 
-                if (rank <= 4)
-                    DrawPips(dc, rank + 6, suit, ink);
-                else if (rank <= 7)
+                if (rank <= Card_Rank_Ten)
+                    DrawPips(dc, rank + 2, suit, ink);
+                else if (rank <= Card_Rank_King)
                     DrawCourt(dc, label, suit, head, ink, accent);
                 else
                     DrawAce(dc, suit, ink, accent);
@@ -233,32 +240,90 @@ namespace CardGen
             return v;
         }
 
-        /// <summary>Classic two-column pip layout for 6 through 10.</summary>
+        const int Card_Rank_Ten = 8;    // index 8 = the ten
+        const int Card_Rank_King = 11;
+
+        /// <summary>Classic pip layout for 2 through 10.</summary>
         static void DrawPips(DrawingContext dc, int count, int suit, Brush ink)
         {
-            const double left = 108, right = 192;
-            double[] rows = { 128, 189, 250, 311, 372 };   // five evenly spaced bands
-            double pip = 46;
+            const double left = 108, right = 192, mid = W / 2.0;
+            double[] r = { 128, 189, 250, 311, 372 };   // five evenly spaced bands
+            double pip = count >= 8 ? 42 : 48;
 
-            // column pairs, top to bottom
-            int pairs = count / 2;
-            double[] use;
-            switch (pairs)
+            // rows used by the two outer columns, and any extra pips down the middle
+            double[] cols;
+            double[] centres;
+            switch (count)
             {
-                case 3: use = new[] { rows[0], rows[2], rows[4] }; break;              // 6, 7
-                case 4: use = new[] { rows[0], rows[1], rows[3], rows[4] }; break;     // 8, 9
-                default: use = rows; break;                                            // 10
+                case 2: cols = new double[0]; centres = new[] { r[0], r[4] }; break;
+                case 3: cols = new double[0]; centres = new[] { r[0], r[2], r[4] }; break;
+                case 4: cols = new[] { r[0], r[4] }; centres = new double[0]; break;
+                case 5: cols = new[] { r[0], r[4] }; centres = new[] { r[2] }; break;
+                case 6: cols = new[] { r[0], r[2], r[4] }; centres = new double[0]; break;
+                case 7: cols = new[] { r[0], r[2], r[4] }; centres = new[] { (r[0] + r[2]) / 2 }; break;
+                case 8: cols = new[] { r[0], r[1], r[3], r[4] }; centres = new double[0]; break;
+                case 9: cols = new[] { r[0], r[1], r[3], r[4] }; centres = new[] { r[2] }; break;
+                default: cols = r; centres = new double[0]; break;   // 10
             }
 
-            foreach (double y in use)
+            foreach (double y in cols)
             {
                 DrawSuit(dc, suit, left, y, pip, ink);
                 DrawSuit(dc, suit, right, y, pip, ink);
             }
+            foreach (double y in centres)
+                DrawSuit(dc, suit, mid, y, pip, ink);
+        }
 
-            // odd cards get a centre pip in the upper half
-            if (count % 2 == 1)
-                DrawSuit(dc, suit, W / 2.0, count == 7 ? 158 : 250, pip, ink);
+        /// <summary>
+        /// The joker: cyan rather than amber or pale, so the card that beats everything reads as
+        /// something apart from the four suits at a glance.
+        /// </summary>
+        static DrawingVisual DrawJoker(FontFamily head, FontFamily sub)
+        {
+            SolidColorBrush ink = new SolidColorBrush(Cyan);
+            ink.Freeze();
+
+            DrawingVisual v = new DrawingVisual();
+            using (DrawingContext dc = v.RenderOpen())
+            {
+                DrawShell(dc, Cyan);
+
+                double cx = W / 2.0, cy = H / 2.0 + 4;
+
+                Pen ring = new Pen(new SolidColorBrush(Color.FromArgb(0x4D, Cyan.R, Cyan.G, Cyan.B)), 1.5);
+                ring.Freeze();
+                dc.DrawGeometry(null, ring, ChamferRect(cx - 96, cy - 96, 192, 192, 36));
+
+                // three-point jester crown over a diamond
+                Pen thick = new Pen(ink, 3);
+                thick.Freeze();
+                dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x33, Cyan.R, Cyan.G, Cyan.B)), thick,
+                    Geometry.Parse(string.Format(CultureInfo.InvariantCulture,
+                        "M{0},{1} L{2},{3} L{4},{5} L{6},{3} Z",
+                        cx, cy - 74, cx + 62, cy, cx, cy + 74, cx - 62)));
+
+                dc.DrawGeometry(null, thick, Geometry.Parse(string.Format(CultureInfo.InvariantCulture,
+                    "M{0},{1} L{0},{2} L{3},{4} L{5},{6} L{7},{4} L{8},{2} L{8},{1} Z",
+                    cx - 44, cy + 20,   // {0} {1}  left base
+                    cy - 26,            // {2}      left peak height
+                    cx - 22, cy + 2,    // {3} {4}  left valley
+                    cx, cy - 32,        // {5} {6}  centre peak
+                    cx + 22,            // {7}      right valley
+                    cx + 44)));         // {8}      right base
+
+                dc.DrawEllipse(ink, null, new Point(cx - 44, cy - 34), 6, 6);
+                dc.DrawEllipse(ink, null, new Point(cx, cy - 40), 6, 6);
+                dc.DrawEllipse(ink, null, new Point(cx + 44, cy - 34), 6, 6);
+
+                FormattedText t = Text("JOKER", head, 26, ink, FontWeights.Bold);
+                dc.DrawText(t, new Point(cx - t.Width / 2, cy + 92));
+
+                FormattedText note = Text("BEATS ANYTHING", sub, 15,
+                    new SolidColorBrush(Color.FromArgb(0x99, Cyan.R, Cyan.G, Cyan.B)), FontWeights.Bold);
+                dc.DrawText(note, new Point(cx - note.Width / 2, cy + 126));
+            }
+            return v;
         }
 
         /// <summary>J / Q / K: a chamfered portrait plate with a monogram and the suit behind it.</summary>
