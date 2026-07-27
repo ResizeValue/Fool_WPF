@@ -48,29 +48,16 @@
     <None Remove="Test_Texture.png" />
   </ItemGroup>
 
+  <!-- Only what the interface actually references. The v1 menus used a pile of icons and
+       textures that the reskin replaced with vector shapes; embedding them anyway cost about
+       32 MB of the shipped binary, most of it one unused 28 MB wav. The files are still in the
+       repo, they are simply no longer compiled in. -->
   <ItemGroup>
     <Resource Include="card_InHand.wav" />
-    <Resource Include="Hand_Texture.jpg" />
-    <Resource Include="Hand_Texture2.jpg" />
     <Resource Include="menu_click.wav" />
     <Resource Include="menu_select.wav" />
-    <Content Include="MM_music.mp3" />
-    <Resource Include="mm_music.wav" />
-    <Resource Include="Resources\load.png" />
-    <Resource Include="Resources\kubok.png" />
     <Resource Include="Resources\Back.png" />
-    <Resource Include="Resources\Exit_icon.png" />
-    <Resource Include="Resources\gamepad_Icon.png" />
-    <Resource Include="Resources\Main_Menu.jpg" />
     <Resource Include="Resources\Main_Menu2.jpg" />
-    <Resource Include="Resources\Panel_Texture.jpg" />
-    <Resource Include="Resources\settings.png" />
-    <Resource Include="Resources\Table_Image.jpg" />
-    <Resource Include="Resources\save.png" />
-    <Resource Include="Retry.png" />
-    <Resource Include="Table_Image.jpg" />
-    <Resource Include="Table_Texture.jpg" />
-    <Resource Include="Test_Texture.png" />
   </ItemGroup>
 
 </Project>

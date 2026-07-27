@@ -364,3 +364,6 @@ FodyWeavers.xsd
 # CardGen build output (the generator is source-only; its PNGs are committed under Fool_WPF/Resources/Cards)
 tools/CardGen/bin/
 tools/CardGen/obj/
+
+# Publish output
+dist/
