@@ -39,10 +39,11 @@ namespace Fool_WPF
             bord.Width = 100;
             bord.Height = 150;
             bord.MouseLeftButtonDown += Bord_MouseLeftButtonDown;
-            bord.BorderThickness = new Thickness(1);
+            // No outline: the card art carries its own chamfered frame, and a rectangular
+            // border drawn around it read as a second edge of the wrong shape.
+            bord.BorderThickness = new Thickness(0);
             bord.HorizontalAlignment = HorizontalAlignment.Center;
             bord.VerticalAlignment = VerticalAlignment.Bottom;
-            bord.BorderBrush = Theme_Colors.Playable;
             bord.SnapsToDevicePixels = true;
         }
 
@@ -69,7 +70,6 @@ namespace Fool_WPF
 
         public void Add_Table_Animations()
         {
-            bord.BorderBrush = Theme_Colors.OnTable;
             bord.MouseEnter += Bord_MouseEnter;
             bord.MouseLeave += Bord_MouseLeave;
             bord.BorderThickness = new Thickness(1);
@@ -84,9 +84,13 @@ namespace Fool_WPF
             ThicknessAnimation ta = new ThicknessAnimation(new Thickness(3), TimeSpan.FromSeconds(0.1), FillBehavior.HoldEnd);
             bord.BeginAnimation(Border.BorderThicknessProperty, ta);
         }
-        public void Set_Color(Brush brush)
+        /// <summary>
+        /// Show card state as a glow around the art. Pass null to clear it. The border itself
+        /// stays invisible - the chamfered frame drawn into the card image is the card's edge.
+        /// </summary>
+        public void Set_Glow(Color? colour, double blur = 26, double opacity = 0.95)
         {
-            bord.BorderBrush = brush;
+            bord.Effect = colour.HasValue ? Card_Fx.Glow(colour.Value, blur, opacity) : null;
         }
 
         /// <summary>

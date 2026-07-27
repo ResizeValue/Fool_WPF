@@ -324,13 +324,13 @@ namespace Fool_WPF
                 }
                 else if (p.IsHuman)
                 {
-                    // Centre in the space left of the action button, which occupies the last
-                    // stage column. fieldW is the fixed stage width, so this cannot go stale.
-                    const double ActionCol = 230;
-                    double avail = fieldW - ActionCol - 60;
+                    // Centred on the stage, not offset toward one side. The fan is capped
+                    // narrow enough that even a picked-up table stays clear of the action
+                    // button in the right-hand column.
+                    double avail = fieldW - 600;
                     double step = Math.Min(92, (avail - w) / Math.Max(1, p.Hand.Count - 1));
                     double total = w + step * (p.Hand.Count - 1);
-                    x = (fieldW - ActionCol) / 2 - total / 2 + step * i;
+                    x = fieldW / 2 - total / 2 + step * i;
                     y = 40 + bow * bow * 26;
                     tilt = bow * 5;
                 }
@@ -908,10 +908,10 @@ namespace Fool_WPF
             {
                 if (a.Beaten) continue;
                 if (defenderSeat == 0 && selected.Count == 1)
-                    a.Card.Set_Color(Fool_Ai.Beats(selected[0], a.Card, trump)
+                    a.Card.Set_Glow(Fool_Ai.Beats(selected[0], a.Card, trump)
                         ? Theme_Colors.CanBeat : Theme_Colors.CannotBeat);
                 else
-                    a.Card.Set_Color(Theme_Colors.OnTable);
+                    a.Card.Set_Glow(null);
             }
         }
 

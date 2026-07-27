@@ -7,14 +7,26 @@
              mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900">
     <UserControl.Resources>
 
+        <!-- Card borders are invisible throughout: the art carries its own chamfered frame, so
+             a rectangular outline around it read as a second edge of the wrong shape. State is
+             shown with a glow instead. -->
+
         <!-- Hand card: lifts and glows on hover. Applied from code via Card.Style. -->
         <Style x:Key="BorderStyleHand" TargetType="Border">
-            <Setter Property="Border.Height" Value="150"/>
-            <Setter Property="Border.Width" Value="100"/>
-            <Setter Property="Border.BorderThickness" Value="1"/>
-            <Setter Property="Border.BorderBrush" Value="{StaticResource Br.Accent}"/>
+            <Setter Property="Height" Value="150"/>
+            <Setter Property="Width" Value="100"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Panel.ZIndex" Value="99"/>
             <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Panel.ZIndex" Value="300"/>
+                    <Setter Property="Effect">
+                        <Setter.Value>
+                            <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="26"
+                                              ShadowDepth="0" Opacity="0.85"/>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
                 <EventTrigger RoutedEvent="Border.MouseEnter">
                     <BeginStoryboard>
                         <Storyboard>
@@ -24,8 +36,6 @@
                             <DoubleAnimation Storyboard.TargetProperty="Width" To="112" Duration="0:0:0.16">
                                 <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5"/></DoubleAnimation.EasingFunction>
                             </DoubleAnimation>
-                            <ThicknessAnimation Storyboard.TargetProperty="BorderThickness" To="2" Duration="0:0:0.16"/>
-                            <Int32Animation Storyboard.TargetProperty="(Panel.ZIndex)" To="300" Duration="0"/>
                         </Storyboard>
                     </BeginStoryboard>
                     <SoundPlayerAction Source="card_InHand.wav"/>
@@ -39,8 +49,6 @@
                             <DoubleAnimation Storyboard.TargetProperty="Width" To="100" Duration="0:0:0.22">
                                 <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
                             </DoubleAnimation>
-                            <ThicknessAnimation Storyboard.TargetProperty="BorderThickness" To="1" Duration="0:0:0.22"/>
-                            <Int32Animation Storyboard.TargetProperty="(Panel.ZIndex)" To="99" Duration="0"/>
                         </Storyboard>
                     </BeginStoryboard>
                 </EventTrigger>
@@ -49,24 +57,22 @@
 
         <!-- Selected and armed to play -->
         <Style x:Key="BorderStyleChoose" TargetType="Border">
-            <Setter Property="Border.Height" Value="168"/>
-            <Setter Property="Border.Width" Value="112"/>
-            <Setter Property="Border.BorderThickness" Value="3"/>
-            <Setter Property="Border.BorderBrush" Value="{StaticResource Br.Accent}"/>
+            <Setter Property="Height" Value="168"/>
+            <Setter Property="Width" Value="112"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Panel.ZIndex" Value="320"/>
-            <Setter Property="Border.Effect">
+            <Setter Property="Effect">
                 <Setter.Value>
-                    <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="30" ShadowDepth="0" Opacity="1"/>
+                    <DropShadowEffect Color="{StaticResource Clr.Accent}" BlurRadius="34" ShadowDepth="0" Opacity="1"/>
                 </Setter.Value>
             </Setter>
         </Style>
 
         <!-- Resting on the table -->
         <Style x:Key="BorderStandartStyle" TargetType="Border">
-            <Setter Property="Border.Height" Value="150"/>
-            <Setter Property="Border.Width" Value="100"/>
-            <Setter Property="Border.BorderThickness" Value="1"/>
-            <Setter Property="Border.BorderBrush" Value="#59FF8C00"/>
+            <Setter Property="Height" Value="150"/>
+            <Setter Property="Width" Value="100"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Panel.ZIndex" Value="99"/>
         </Style>
 

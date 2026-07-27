@@ -75,8 +75,14 @@ the gstatic CDN.
 Bind it to `Path.Data` for a shape that strokes correctly, or to `Clip` to mask a fill. A plain
 `Border` cannot do this — clipping a Border leaves no diagonal stroke.
 
-Card borders are built in code, so their colours are mirrored in
-[Theme/Theme_Colors.cs](Fool_WPF/Theme/Theme_Colors.cs). **Keep the two in step.**
+**Cards have no `Border` outline.** `BorderThickness` is 0 everywhere; the chamfered frame is
+painted into the card art itself. Re-adding an outline puts a rectangle around a chamfered
+shape and reads as a second, wrong edge. Card state is shown with `Card.Set_Glow` instead.
+
+**One hue per suit** — ♦ amber, ♣ mint, ♥ rose, ♠ ice, joker violet. Two colours across four
+suits made a hand read as a wall of orange, and suit matters constantly in this game. The values
+live in both [tools/CardGen](tools/CardGen/Program.cs) (the art) and
+[Theme/Theme_Colors.cs](Fool_WPF/Theme/Theme_Colors.cs) (the glows) — **keep the two in step.**
 
 ### Card art
 

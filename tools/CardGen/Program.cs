@@ -32,6 +32,14 @@ namespace CardGen
         static readonly Color Cyan = Color.FromRgb(0x00, 0xE5, 0xFF);
         static readonly Color Ink = Color.FromRgb(0x0B, 0x0B, 0x0D);
 
+        // One hue per suit. Two colours across four suits made a hand read as a wall of
+        // orange; suit matters constantly in this game, so each gets its own.
+        static readonly Color Diamonds = Color.FromRgb(0xFF, 0x9E, 0x1F);   // amber, the house accent
+        static readonly Color Hearts = Color.FromRgb(0xFF, 0x45, 0x60);   // rose
+        static readonly Color Clubs = Color.FromRgb(0x35, 0xE0, 0x8F);   // mint
+        static readonly Color Spades = Color.FromRgb(0x4F, 0xC3, 0xFF);   // ice
+        static readonly Color JokerHue = Color.FromRgb(0xC7, 0x7D, 0xFF);   // violet
+
         [STAThread]
         static int Main()
         {
@@ -77,8 +85,14 @@ namespace CardGen
 
         static Color SuitColor(int suit)
         {
-            // diamonds and hearts take the accent; clubs and spades stay pale.
-            return (suit == 0 || suit == 2) ? Amber : Pale;
+            switch (suit)
+            {
+                case 0: return Diamonds;
+                case 1: return Clubs;
+                case 2: return Hearts;
+                case 3: return Spades;
+                default: return JokerHue;
+            }
         }
 
         /// <summary>Chamfered rectangle: top-right and bottom-left cut, like the site's cards.</summary>
@@ -281,24 +295,25 @@ namespace CardGen
         /// </summary>
         static DrawingVisual DrawJoker(FontFamily head, FontFamily sub)
         {
-            SolidColorBrush ink = new SolidColorBrush(Cyan);
+            Color Cy = JokerHue;
+            SolidColorBrush ink = new SolidColorBrush(Cy);
             ink.Freeze();
 
             DrawingVisual v = new DrawingVisual();
             using (DrawingContext dc = v.RenderOpen())
             {
-                DrawShell(dc, Cyan);
+                DrawShell(dc, Cy);
 
                 double cx = W / 2.0, cy = H / 2.0 + 4;
 
-                Pen ring = new Pen(new SolidColorBrush(Color.FromArgb(0x4D, Cyan.R, Cyan.G, Cyan.B)), 1.5);
+                Pen ring = new Pen(new SolidColorBrush(Color.FromArgb(0x4D, Cy.R, Cy.G, Cy.B)), 1.5);
                 ring.Freeze();
                 dc.DrawGeometry(null, ring, ChamferRect(cx - 96, cy - 96, 192, 192, 36));
 
                 // three-point jester crown over a diamond
                 Pen thick = new Pen(ink, 3);
                 thick.Freeze();
-                dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x33, Cyan.R, Cyan.G, Cyan.B)), thick,
+                dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(0x33, Cy.R, Cy.G, Cy.B)), thick,
                     Geometry.Parse(string.Format(CultureInfo.InvariantCulture,
                         "M{0},{1} L{2},{3} L{4},{5} L{6},{3} Z",
                         cx, cy - 74, cx + 62, cy, cx, cy + 74, cx - 62)));
@@ -320,7 +335,7 @@ namespace CardGen
                 dc.DrawText(t, new Point(cx - t.Width / 2, cy + 92));
 
                 FormattedText note = Text("BEATS ANYTHING", sub, 15,
-                    new SolidColorBrush(Color.FromArgb(0x99, Cyan.R, Cyan.G, Cyan.B)), FontWeights.Bold);
+                    new SolidColorBrush(Color.FromArgb(0x99, Cy.R, Cy.G, Cy.B)), FontWeights.Bold);
                 dc.DrawText(note, new Point(cx - note.Width / 2, cy + 126));
             }
             return v;
