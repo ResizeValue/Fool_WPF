@@ -13,7 +13,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Grid x:Name="root" Background="Transparent" Width="96" Height="64">
+                        <Grid x:Name="root" Background="Transparent" Width="96" Height="56">
                             <Path x:Name="shape" Fill="#0DFFFFFF" Stroke="#3DFFFFFF" StrokeThickness="1.5">
                                 <Path.Data>
                                     <MultiBinding Converter="{StaticResource Chamfer}" ConverterParameter="12;TL,BR;0.75">
@@ -53,7 +53,10 @@
     <Grid>
         <Rectangle Fill="{StaticResource Br.Scrim}"/>
 
-        <ContentControl Style="{StaticResource Panel.Chamfer}" Width="880" Height="810"
+        <!-- DownOnly so the panel shrinks to fit a small window instead of clipping its last
+             rows, which it did at several sizes. -->
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="30,20">
+        <ContentControl Style="{StaticResource Panel.Chamfer}" Width="880" Height="890"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Padding="44,34">
             <Grid>
                 <Grid.RowDefinitions>
@@ -156,14 +159,30 @@
                                        Style="{StaticResource Txt.Body}" FontSize="12" Opacity="0.45"
                                        Margin="0,10,0,0"/>
 
-                            <Border Margin="0,20,0,0" Padding="14,10" Background="#26000000"
+                            <Border Margin="0,18,0,0" Padding="14,11" Background="#26000000"
                                     BorderBrush="#26FF8C00" BorderThickness="1">
                                 <StackPanel>
-                                    <TextBlock Text="OTHERS CONNECT TO" Style="{StaticResource Txt.Tag}"
+                                    <TextBlock Text="OVER THE INTERNET" Style="{StaticResource Txt.Tag}"
                                                Opacity="0.5" FontSize="10"/>
-                                    <TextBlock Name="addrTb" Text="—" FontFamily="{StaticResource Font.Head}"
+                                    <TextBlock Name="addrTb" Text="checking…" FontFamily="{StaticResource Font.Head}"
                                                FontWeight="Bold" FontSize="21"
                                                Foreground="{StaticResource Br.Accent}" Margin="0,4,0,0"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <Path Name="reachDot" Data="M5,0 L10,5 L5,10 L0,5 Z"
+                                              Fill="{StaticResource Br.Dim}" VerticalAlignment="Top"
+                                              Margin="0,4,8,0"/>
+                                        <TextBlock Name="reachTb" Text="Checking your router…"
+                                                   Style="{StaticResource Txt.Body}" FontSize="11.5"
+                                                   Opacity="0.75" TextWrapping="Wrap" Width="330"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="LAN" Style="{StaticResource Txt.Tag}"
+                                                   Opacity="0.4" FontSize="10" VerticalAlignment="Center"/>
+                                        <TextBlock Name="lanTb" Text="—" Style="{StaticResource Txt.Body}"
+                                                   FontSize="12" Opacity="0.6" Margin="8,0,0,0"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -235,5 +254,6 @@
                 </Grid>
             </Grid>
         </ContentControl>
+        </Viewbox>
     </Grid>
 </UserControl>

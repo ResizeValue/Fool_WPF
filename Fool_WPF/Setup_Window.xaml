@@ -90,6 +90,7 @@
     <Grid>
         <Rectangle Fill="{StaticResource Br.Scrim}"/>
 
+        <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="30,20">
         <ContentControl Style="{StaticResource Panel.Chamfer}" Width="720" Height="790"
                         HorizontalAlignment="Center" VerticalAlignment="Center" Padding="46,36">
             <Grid>
@@ -200,5 +201,6 @@
                 </Grid>
             </Grid>
         </ContentControl>
+        </Viewbox>
     </Grid>
 </UserControl>

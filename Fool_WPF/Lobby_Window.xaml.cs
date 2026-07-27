@@ -45,7 +45,7 @@ namespace Fool_WPF
             connectBtn.Visibility = Visibility.Collapsed;
             startBtn.Content = "START MATCH";
             titleTb.Text = "HOST A LOBBY";
-            addrTb.Text = Game_Host.Local_Address();
+            addrTb.Text = "checking…";
             Open_Lobby();
         }
 
@@ -75,7 +75,9 @@ namespace Fool_WPF
                 host.Roster_Changed += () => Dispatcher.Invoke(Refresh_Host);
                 host.Peer_Joined += n => Dispatcher.Invoke(() => Status(n + " joined."));
                 host.Peer_Left += n => Dispatcher.Invoke(() => Status(n + " left."));
+                host.Reach_Known += () => Dispatcher.Invoke(Show_Reach);
                 host.Start();
+                lanTb.Text = Game_Host.Local_Address();
                 Refresh_Host();
                 Status("Lobby open on port " + Net_Protocol.GamePort + ". Waiting for players.");
             }
@@ -92,6 +94,40 @@ namespace Fool_WPF
             if (host == null) return;
             Show_Seats(host.Roster());
             startBtn.IsEnabled = true;   // bots fill any seat nobody took
+        }
+
+        /// <summary>
+        /// Report whether people outside the LAN can actually get in. The address alone is not
+        /// enough - if the router refused to forward the port, saying so is the difference
+        /// between a confusing failure and a two-minute fix.
+        /// </summary>
+        void Show_Reach()
+        {
+            if (host?.Mapper == null) return;
+            Port_Mapper m = host.Mapper;
+
+            string shown = m.PublicAddress;
+            addrTb.Text = String.IsNullOrEmpty(shown) ? "unavailable" : shown;
+
+            switch (m.Status)
+            {
+                case Reach.Mapped:
+                    reachDot.Fill = (System.Windows.Media.Brush)FindResource("Br.Ok");
+                    reachTb.Text = "Port " + m.Port + " opened on your router. Share the address above.";
+                    break;
+
+                case Reach.AlreadyOpen:
+                    reachDot.Fill = (System.Windows.Media.Brush)FindResource("Br.Ok");
+                    reachTb.Text = "This machine is directly reachable on port " + m.Port + ".";
+                    break;
+
+                default:
+                    reachDot.Fill = (System.Windows.Media.Brush)FindResource("Br.Bad");
+                    reachTb.Text = "Your router would not open the port by itself. For internet play, "
+                                 + "forward TCP " + m.Port + " to " + m.LocalAddress
+                                 + " in the router settings — or turn UPnP on there. Same-network play works regardless.";
+                    break;
+            }
         }
 
         void Setup_Changed(object sender, RoutedEventArgs e)

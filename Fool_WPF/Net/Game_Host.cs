@@ -34,6 +34,12 @@ namespace Fool_WPF.Net
         public Game_Setup Setup { get; private set; }
         public int Port { get; }
 
+        /// <summary>Router forwarding, so the lobby is reachable from outside the LAN.</summary>
+        public Port_Mapper Mapper { get; private set; }
+
+        /// <summary>Raised once the reachability check finishes. Fires on a background thread.</summary>
+        public event Action Reach_Known;
+
         class Peer
         {
             public TcpClient Tcp;
@@ -56,6 +62,15 @@ namespace Fool_WPF.Net
             listener.Start();
             _ = Task.Run(Accept_Loop);
             _ = Task.Run(Beacon_Loop);
+
+            // Ask the router to forward the port so people off the LAN can join. Runs in the
+            // background - the lobby is usable immediately either way.
+            Mapper = new Port_Mapper(Port, Local_Address());
+            _ = Task.Run(async () =>
+            {
+                await Mapper.Open();
+                Reach_Known?.Invoke();
+            });
         }
 
         /// <summary>Seat names in seat order; seat 0 is always the host.</summary>
@@ -250,6 +265,7 @@ namespace Fool_WPF.Net
             }
             try { listener.Stop(); } catch (Exception) { }
             try { beacon?.Dispose(); } catch (Exception) { }
+            try { Mapper?.Dispose(); } catch (Exception) { }   // close the hole on the router
             cts.Dispose();
         }
     }
