@@ -109,7 +109,7 @@ namespace Fool_WPF.Net
 
         public Net_Act Act;              // Input
         public int AttackIndex = -1;     // Input: which table attack is being answered
-        public int[] Cards;              // Input: indices into my own hand
+        public int[] Cards;              // Input: rank*8+suit of cards in my own hand
     }
 
     class Lobby_Dto
@@ -164,6 +164,7 @@ namespace Fool_WPF.Net
         public int YourSeat;
         public string Prompt;
         public bool YourMove;
+        public int Phase;                // the host's real phase; clients must not infer it
         public int DeckSize;
         public bool Over;
         public int Result;               // 1 win, 2 loss, 3 draw - from the recipient's view

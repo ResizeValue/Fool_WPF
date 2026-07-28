@@ -52,6 +52,8 @@ namespace Fool_WPF
         Net.Game_Client netClient;
         int localSeat;            // which seat this machine plays; always 0 when hosting
         int netDeckLeft, netDiscard;
+        bool netMyMove;           // client: the host says it is our turn
+        bool netOverShown;        // client: the result screen is already up
 
         bool Hosting => netHost != null;
         bool Joining => netClient != null;
@@ -627,7 +629,11 @@ namespace Fool_WPF
         void Prompt(string s)
         {
             endBnt_tb.Text = s;
-            actBtn.IsEnabled = attackerSeat == 0 || defenderSeat == 0;
+
+            // Seat 0 is only "us" when hosting. A guest sits wherever the host put it, so
+            // testing against 0 left the whole action button dead for every joiner.
+            bool mine = Is_Local(attackerSeat) || Is_Local(defenderSeat);
+            actBtn.IsEnabled = Joining ? netMyMove : mine;
         }
 
         Board_View View() => new Board_View
@@ -687,11 +693,16 @@ namespace Fool_WPF
                 Point at = Centre_Of(c, FxField);
                 Card_Fx.Impact(FxField, at, c.isTrump(trump) ? Accent() : Cyan(), 0.8);
 
-                if (p.IsHuman)
+                if (!p.IsBot)
                 {
-                    score += 10 * (c.Index + 1);
-                    Card_Fx.FloatText(FxField, at, "+" + (10 * (c.Index + 1)), Accent(), 17);
-                    Update_Counts();
+                    int gain = 10 * (c.Index + 1);
+                    p.Score += gain;
+                    if (p.IsHuman)
+                    {
+                        score = p.Score;
+                        Card_Fx.FloatText(FxField, at, "+" + gain, Accent(), 17);
+                        Update_Counts();
+                    }
                 }
                 After(0.1, done);
             });
@@ -744,11 +755,15 @@ namespace Fool_WPF
                 Card_Fx.Impact(FxField, at, answer.isTrump(trump) ? Accent() : Ok(),
                                answer.Suit == Card_Suit.Joker ? 1.6 : 1.1);
 
-                if (p.IsHuman)
+                if (!p.IsBot)
                 {
-                    score += 101;
-                    Card_Fx.FloatText(FxField, at, "+101", Ok(), 19);
-                    Update_Counts();
+                    p.Score += 101;
+                    if (p.IsHuman)
+                    {
+                        score = p.Score;
+                        Card_Fx.FloatText(FxField, at, "+101", Ok(), 19);
+                        Update_Counts();
+                    }
                 }
                 After(0.1, done);
             });
@@ -804,7 +819,7 @@ namespace Fool_WPF
 
         void Take_Table()
         {
-            humanTook = defenderSeat == 0;
+            humanTook = Is_Local(defenderSeat);
             End_Round(true);
         }
 
@@ -844,7 +859,11 @@ namespace Fool_WPF
                 target = Point_Of(hang_Img);
                 Card_Fx.Impact(FxField, where, Ok(), 1.7);
                 Card_Fx.FloatText(FxField, where, "BEATEN", Ok(), 21);
-                if (defenderSeat != 0) score += 25;
+
+                // the attack got through: everyone who was not defending it takes the bonus
+                foreach (Player pl in players)
+                    if (!pl.IsBot && pl.Seat != defenderSeat) pl.Score += 25;
+                score = players[localSeat].Score;
             }
 
             table.Clear();
@@ -899,6 +918,8 @@ namespace Fool_WPF
             else if (loser.IsHuman) result = 2;
             else result = 1;
 
+            Push();   // without this the guests never learn the match ended and sit there
+
             Records_list rl = new Records_list();
             rl.AddRecord(score);
             rl.Save();
@@ -916,6 +937,15 @@ namespace Fool_WPF
         {
             Card c = (Card)cardObj;
             if (phase == Phase.Over || phase == Phase.Resolving) return;
+
+            // A guest decides nothing for itself: the host says whose move it is. Acting out of
+            // turn used to send an intent the host quietly dropped, which is indistinguishable
+            // from a dead click. Refuse it here so the card visibly says no.
+            if (Joining && !netMyMove)
+            {
+                if (players[localSeat].Hand.Contains(c)) Card_Fx.Refuse(c.Bord);
+                return;
+            }
 
             // defending: pick a hand card, then click the attack it should beat
             if (Is_Local(defenderSeat) && phase == Phase.Defend)
@@ -960,7 +990,7 @@ namespace Fool_WPF
                 selected.Add(c);
             }
             Highlight();
-            Render_Hand(players[0]);
+            Render_Hand(players[localSeat]);
         }
 
         /// <summary>Colour the table so it is obvious what the selected card can answer.</summary>
@@ -969,7 +999,7 @@ namespace Fool_WPF
             foreach (Attack a in table)
             {
                 if (a.Beaten) continue;
-                if (defenderSeat == 0 && selected.Count == 1)
+                if (Is_Local(defenderSeat) && selected.Count == 1)
                     a.Card.Set_Glow(Fool_Ai.Beats(selected[0], a.Card, trump)
                         ? Theme_Colors.CanBeat : Theme_Colors.CannotBeat);
                 else
@@ -980,6 +1010,7 @@ namespace Fool_WPF
         void Table_Clicked(object sender, MouseButtonEventArgs e)
         {
             if (!Is_Local(attackerSeat) || phase != Phase.Attack || selected.Count == 0) return;
+            if (Joining && !netMyMove) { Card_Fx.Refuse(tableFrame); return; }
 
             if (table.Count > 0 && !Rank_On_Table(selected[0].Index))
             {

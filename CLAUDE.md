@@ -131,6 +131,34 @@ nothing on the wire to cheat with.
 - `Seat_Layout()` puts `localSeat` at the bottom, so a client in seat 2 still sees itself in the
   hand position. Anything comparing against seat 0 is a bug — use `Is_Local(seat)`.
 
+### Guest-side rules — every one of these was a shipped bug
+
+The host is seat 0 and plays single-player-shaped code, so anything guest-specific goes untested
+until someone actually joins. All five of these looked identical from the guest's chair: clicks
+that did nothing.
+
+- **Cards travel as `rank*8 + suit`, never as hand positions.** `Render_Hand` sorts the local
+  hand for display, so index *n* means a different card at each end and the host plays something
+  the guest never picked. `Cards_From` resolves by key; two jokers share a key, so it consumes
+  matches rather than testing a set.
+- **`Phase` travels in the snapshot.** The client must not infer it from the table — inferring
+  read the host's `Dealing` and `Resolving` as `Attack`, so the guest could click during the
+  host's animations and have every intent silently dropped. Gate input on `YourMove` too, and
+  refuse visibly rather than sending an intent that will be discarded.
+- **`Card.Useble` defaults to `false`.** The host enables an attack as it plays it; the client
+  rebuilds the table from scratch, so it must set `Use = true` itself or the defender clicks an
+  attack and nothing whatsoever happens.
+- **Every snapshot replaces every `Card` object**, so nothing can be animated or tracked by
+  identity. `Net_Animate` diffs incoming rank+suit against what was already on screen and flies
+  only the difference; without it a guest sees cards teleport. For the same reason the selection
+  has to be re-matched by key after each snapshot, or a bot moving elsewhere wipes the guest's
+  half-made choice.
+- **`Check_Over` must `Push()`.** The host shows its own result window and returns; without a
+  final snapshot the guests sit on a dead board forever.
+
+Score is per seat (`Player.Score`) because the host's single `score` field only ever tracked
+seat 0. `Snapshot_For` sends each recipient its own score and its own win/loss.
+
 ## Architecture
 
 **No MVVM.** Plain code-behind, manual event wiring, `UserControl` swapping for navigation.

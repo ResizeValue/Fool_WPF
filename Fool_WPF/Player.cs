@@ -32,6 +32,9 @@ namespace Fool_WPF
         /// <summary>True once the player has run out of cards with the deck exhausted.</summary>
         public bool Finished;
 
+        /// <summary>Points earned this match. Kept per seat so a guest is scored on its own play.</summary>
+        public int Score;
+
         public bool StillIn => !Finished;
 
         public Player(int seat, bool human, string name)

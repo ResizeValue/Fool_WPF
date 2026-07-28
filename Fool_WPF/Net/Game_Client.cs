@@ -95,16 +95,17 @@ namespace Fool_WPF.Net
             Disconnected?.Invoke(why);
         }
 
-        public void Send_Attack(int[] handIndices) =>
-            Send(new Net_Message { Kind = Net_Kind.Input, Act = Net_Act.Attack, Cards = handIndices });
+        // Cards are named by rank+suit, not by position in the hand - see Cards_From.
+        public void Send_Attack(int[] cardKeys) =>
+            Send(new Net_Message { Kind = Net_Kind.Input, Act = Net_Act.Attack, Cards = cardKeys });
 
-        public void Send_Beat(int attackIndex, int handIndex) =>
+        public void Send_Beat(int attackIndex, int cardKey) =>
             Send(new Net_Message
             {
                 Kind = Net_Kind.Input,
                 Act = Net_Act.Beat,
                 AttackIndex = attackIndex,
-                Cards = new[] { handIndex }
+                Cards = new[] { cardKey }
             });
 
         public void Send_Take() => Send(new Net_Message { Kind = Net_Kind.Input, Act = Net_Act.Take });
