@@ -684,6 +684,13 @@ namespace Fool_WPF
             Render_Hand(p);
             Render_Table();
             Update_Counts();
+
+            // Push the moment the card lands in state, not when the flight ends. A round can
+            // resolve straight out of the callback below without passing through anything that
+            // pushes, and then a guest never sees this card at all. Resolving also freezes
+            // input at both ends for the duration of the flight.
+            phase = Phase.Resolving;
+            Push();
             UpdateLayout();
 
             Sound_CardPlaced();
@@ -744,6 +751,12 @@ namespace Fool_WPF
             Render_Hand(p);
             Render_Table();
             Update_Counts();
+
+            // Same reason as Play_Attack: with nobody able to throw in, Begin_Defend runs
+            // through to End_Round without a single push, so the answer was never sent and the
+            // attack appeared to vanish unbeaten.
+            phase = Phase.Resolving;
+            Push();
             UpdateLayout();
 
             Sound_CardPlaced();
@@ -860,13 +873,15 @@ namespace Fool_WPF
                 Card_Fx.Impact(FxField, where, Ok(), 1.7);
                 Card_Fx.FloatText(FxField, where, "BEATEN", Ok(), 21);
 
-                // the attack got through: everyone who was not defending it takes the bonus
+                // Pile discarded rather than taken. v1 gave the human 25 whenever it was not the
+                // defender; keep that, just spread over every human seat.
                 foreach (Player pl in players)
                     if (!pl.IsBot && pl.Seat != defenderSeat) pl.Score += 25;
                 score = players[localSeat].Score;
             }
 
             table.Clear();
+            Push();   // so the guests sweep the pile out with us, not a second later
 
             Sweep_To(pile, target, () =>
             {

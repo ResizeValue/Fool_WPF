@@ -244,8 +244,13 @@ namespace Fool_WPF
 
             if (s.Trump != null)
             {
+                bool firstTrump = trumpCard == null;
                 trumpCard = Live(s.Trump);
                 TrumpImg.Source = trumpCard.Img.Source;
+
+                // The host lights the trump in Build_Deck. A client has no deck-building step,
+                // so its trump card just sat there unlit next to the deck.
+                if (firstTrump) Card_Fx.Breathe(TrumpImg, Accent(), 0.3, 0.8);
             }
 
             // The host's phase travels with the snapshot. Inferring it from the table used to
@@ -269,7 +274,11 @@ namespace Fool_WPF
             Render_Table();
             Highlight();
             Update_Counts();
-            Prompt(s.Prompt ?? "");
+
+            // Resolving means a card is in flight. The host leaves its own label alone for the
+            // duration, so hold ours too rather than flashing "WAITING FOR …" for half a second
+            // between the card landing and the next real phase.
+            Prompt(phase == Phase.Resolving ? endBnt_tb.Text : (s.Prompt ?? ""));
             modeTag.Text = "MULTIPLAYER  ·  SEAT " + (localSeat + 1);
 
             UpdateLayout();               // arrivals need their final position measured first

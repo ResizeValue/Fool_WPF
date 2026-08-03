@@ -155,6 +155,16 @@ that did nothing.
   half-made choice.
 - **`Check_Over` must `Push()`.** The host shows its own result window and returns; without a
   final snapshot the guests sit on a dead board forever.
+- **Push on every state change, not at phase boundaries.** `Play_Attack` / `Beat` / `End_Round`
+  each push the moment they mutate state. Pushing only from `Begin_Attack` / `Begin_Defend` /
+  `Attack_Continue` skips whole states: with nobody able to throw in, a beat runs
+  `Begin_Defend → Attack_Continue → Attack_Over → End_Round` without passing through a single
+  push, so the guest went from an unbeaten attack to an empty table and never saw the answer.
+  These pushes set `phase = Resolving` first, which freezes input at both ends for the flight
+  and stops a guest taking a pile that has already been beaten.
+- **Anything the host sets up in `Build_Deck` has no client equivalent.** `Card_Fx.Breathe` on
+  the trump slot is started there, so a client's trump card sat unlit; `Net_State` starts it on
+  the first snapshot instead.
 
 Score is per seat (`Player.Score`) because the host's single `score` field only ever tracked
 seat 0. `Snapshot_For` sends each recipient its own score and its own win/loss.
